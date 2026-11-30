@@ -969,13 +969,9 @@ export default {
     // after the neckband takes the cast-on up to that count; the rib stretches
     // enough to bridge the two edges (CO x 1.3 stretch > outer edge).
     const yoke_start_cm = neck_cm + 2 * Math.PI * NECKBAND_DEPTH_CM;
-    const Y1_sts = Math.max(CO_sts, round(yoke_start_cm * gs / 2) * 2);
-    const neck_inc_sts = Y1_sts - CO_sts;
-    const neck_inc_every = neck_inc_sts > 0 ? Math.floor(CO_sts / neck_inc_sts) : 0;
-    const neck_inc_text = neck_inc_sts > 0
-      ? 'Knit 1 round, increasing <strong>' + neck_inc_sts + '</strong> sts evenly spaced '
-        + '(M1L about every ' + neck_inc_every + ' sts). <em>(' + Y1_sts + ' sts)</em>'
-      : 'Knit 1 round plain.';
+    // let: STEP 5 may move it by 2 sts to keep the body on the target chest
+    // (see "body parity" there).
+    let Y1_sts = Math.max(CO_sts, round(yoke_start_cm * gs / 2) * 2);
 
     // ── STEP 4: Raglan sts per line ──────────────────────────
     // Moved here (was Step 8) so Rag4 is available for Step 5.
@@ -1053,6 +1049,27 @@ export default {
            && (Y1_sts - Rag4 - 2 * (Y1_slv + 2) - Y1_f_extra_sts) / 2 >= 4) {
       Y1_slv += 2;
     }
+    // Body parity (Yulia, 30 Nov 2026: hit the chest target, don't overshoot).
+    // The raglan schedule adds body sts in 4s, so (chest target − body after
+    // short rows) must be a multiple of 4. The adult engine fixes a gap by
+    // ROUNDING THE CHEST UP 2 sts. Kids: instead change the neckband increase
+    // round by 2 sts (the flare is approximate anyway), so the chest lands on
+    // target: whichever of ±2 is nearer the flare target, never below the cast-on.
+    {
+      const y1body = (y1) => y1 - Rag4 - 2 * Y1_slv + _gainB;
+      if ((_bodyT - y1body(Y1_sts)) % 4 !== 0) {
+        // Pick whichever of ±2 is nearer the geometric flare target.
+        const want = yoke_start_cm * gs;
+        const dn = Y1_sts - 2, up = Y1_sts + 2;
+        Y1_sts = (dn >= CO_sts && Math.abs(dn - want) < Math.abs(up - want)) ? dn : up;
+      }
+    }
+    const neck_inc_sts = Y1_sts - CO_sts;
+    const neck_inc_every = neck_inc_sts > 0 ? Math.floor(CO_sts / neck_inc_sts) : 0;
+    const neck_inc_text = neck_inc_sts > 0
+      ? 'Knit 1 round, increasing <strong>' + neck_inc_sts + '</strong> sts evenly spaced '
+        + '(M1L about every ' + neck_inc_every + ' sts). <em>(' + Y1_sts + ' sts)</em>'
+      : 'Knit 1 round plain.';
     const y1_sleeve_shift_sts = Y1_slv - Y1_slv_adult;
     const Y1_remaining   = Y1_sts - Rag4 - 2 * Y1_slv;
     const Y1_back_total  = (Y1_remaining - Y1_f_extra_sts) / 2;
