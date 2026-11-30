@@ -1,0 +1,40 @@
+name: Pull live Cloudflare files into the repo (read-only on Cloudflare)
+
+# What this does
+#   Edit cloudflare/pull.txt (one path per line) and push. After approval, the
+#   CURRENT LIVE versions are downloaded and committed to the repo:
+#     kv/<NAMESPACE TITLE>/<key>.<ext>  -> KV value <key> from that namespace
+#     workers/<worker-name>.js          -> the Worker's current code
+#   Nothing on Cloudflare is changed. The commit carries [no-deploy].
+#   Use it before editing a file that was last changed outside the repo.
+
+on:
+  push:
+    branches: [main]
+    paths: ["cloudflare/pull.txt"]
+
+permissions:
+  contents: write
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Download live versions
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node cloudflare/scripts/pull.mjs
+      - name: Commit
+        run: |
+          git config user.name "cloudflare-pull"
+          git config user.email "actions@users.noreply.github.com"
+          git add cloudflare/kv cloudflare/workers
+          git diff --cached --quiet && echo "Nothing changed" && exit 0
+          git commit -m "Pull live versions from Cloudflare [no-deploy]"
+          git push
