@@ -962,6 +962,21 @@ export default {
     const collar_second_start  = collar_half_rounds + 2;
     const collar_total_rounds  = 2 * collar_half_rounds + 1;
 
+    // Neckband flare (agreed 30 Nov 2026): the folded band lies flat around the
+    // base of the neck, so its outer edge — where the stockinette starts — is
+    // a ring 2 cm further out: circumference + 2*pi*2 cm (~12.6 cm). Without
+    // this the band can't lie flat and climbs up the neck. One increase round
+    // after the neckband takes the cast-on up to that count; the rib stretches
+    // enough to bridge the two edges (CO x 1.3 stretch > outer edge).
+    const yoke_start_cm = neck_cm + 2 * Math.PI * NECKBAND_DEPTH_CM;
+    const Y1_sts = Math.max(CO_sts, round(yoke_start_cm * gs / 2) * 2);
+    const neck_inc_sts = Y1_sts - CO_sts;
+    const neck_inc_every = neck_inc_sts > 0 ? Math.floor(CO_sts / neck_inc_sts) : 0;
+    const neck_inc_text = neck_inc_sts > 0
+      ? 'Knit 1 round, increasing <strong>' + neck_inc_sts + '</strong> sts evenly spaced '
+        + '(M1L about every ' + neck_inc_every + ' sts). <em>(' + Y1_sts + ' sts)</em>'
+      : 'Knit 1 round plain.';
+
     // ── STEP 4: Raglan sts per line ──────────────────────────
     // Moved here (was Step 8) so Rag4 is available for Step 5.
     // v6 fix: Y1 distribution uses Rag4 instead of hardcoded 12.
@@ -1029,23 +1044,23 @@ export default {
     const _gainS = SR[1], _gainB = SR[0] + SR[2] + SR[4];
     const _pairs = (sv) => {
       const ps = (_slv4 - (sv + _gainS)) / 2;
-      const pb = (_bodyT - Rag4 - 2 * _ua0 - (CO_sts - Rag4 - 2 * sv + _gainB)) / 4;
+      const pb = (_bodyT - Rag4 - 2 * _ua0 - (Y1_sts - Rag4 - 2 * sv + _gainB)) / 4;
       return { ps, pb };
     };
     let Y1_slv = Y1_slv_adult;
     // Keep each back half >= 2 sts (Y1_back_total >= 4).
     while (_pairs(Y1_slv).ps > _pairs(Y1_slv).pb
-           && (CO_sts - Rag4 - 2 * (Y1_slv + 2) - Y1_f_extra_sts) / 2 >= 4) {
+           && (Y1_sts - Rag4 - 2 * (Y1_slv + 2) - Y1_f_extra_sts) / 2 >= 4) {
       Y1_slv += 2;
     }
     const y1_sleeve_shift_sts = Y1_slv - Y1_slv_adult;
-    const Y1_remaining   = CO_sts - Rag4 - 2 * Y1_slv;
+    const Y1_remaining   = Y1_sts - Rag4 - 2 * Y1_slv;
     const Y1_back_total  = (Y1_remaining - Y1_f_extra_sts) / 2;
     const Y1_rb          = floor(Y1_back_total / 2);
     const Y1_lb          = Y1_back_total - Y1_rb;
     const Y1_f           = Y1_back_total + Y1_f_extra_sts;
-    const Y1_total       = CO_sts;
-    const Y1_closure     = (Y1_rb + Rag + Y1_slv + Rag + Y1_f + Rag + Y1_slv + Rag + Y1_lb) === CO_sts;
+    const Y1_total       = Y1_sts;
+    const Y1_closure     = (Y1_rb + Rag + Y1_slv + Rag + Y1_f + Rag + Y1_slv + Rag + Y1_lb) === Y1_sts;
 
     // ── STEP 6b: Short-row template fields ───────────────────
     // The pattern template renders Rows 1-4 as fixed single-point shaping
@@ -1092,7 +1107,7 @@ export default {
     const Y2_lb      = Y1_lb   + SR[4];
     const Y2_f       = Y1_f    + SR[2];
     const Y2_slv     = Y1_slv  + SR[1];
-    const Y2_total   = CO_sts  + SR_total_increases;
+    const Y2_total   = Y1_sts  + SR_total_increases;
     const Y2_body    = Y2_rb + Y2_lb + Y2_f;
     const Y2_closure = (Y2_rb + Rag + Y2_slv + Rag + Y2_f + Rag + Y2_slv + Rag + Y2_lb) === Y2_total;
 
@@ -1858,6 +1873,7 @@ export default {
       head_needed_cm,
       head_check_ok,
       collar_half_rounds, collar_fold_round, collar_second_start, collar_total_rounds,
+      yoke_start_cm: +yoke_start_cm.toFixed(1), Y1_sts, neck_inc_sts, neck_inc_every, neck_inc_text,
       has_short_rows,
       has_phase1,
       sr_total_rows,
