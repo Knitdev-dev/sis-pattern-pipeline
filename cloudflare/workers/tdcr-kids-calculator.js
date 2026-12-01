@@ -24,7 +24,7 @@
 //   cast-on split  start from the adult split, then move sts body -> sleeves
 //                  until sleeve raglan rounds <= body rounds (STEP 5)
 //   underarm CO    8% of upper arm + 0.6% per cm of ease, max 22% (STEP 2)
-// Still to revisit: correction-form URL points at the adult form.
+// Correction form: kids' Tally WJ5JaJ (1 Dec 2026).
 
 // ── Compound raglan block solver ───────────────────────────────────────
 // Replaces the Bresenham plain-pair spread. Bresenham scattered isolated plain
@@ -687,13 +687,17 @@ function renderWorkedPrefixHTML(blocks, w, raglan_sts) {
 // Wording: Yulia, 16 Nov 2026. formUrl = the correction form (Tally Y5X1Eq)
 // prefilled with this order, so the knitter only types her email and the five
 // numbers; the pipeline then builds the revised pattern (resume mode).
-const CORRECTION_FORM = "https://tally.so/r/Y5X1Eq";
+// KIDS (1 Dec 2026): the kids' correction form (Tally WJ5JaJ), prefilled
+// with the whole original kids order as hidden fields, so the pipeline can
+// re-derive the original pattern before re-solving the rest of the yoke.
+const CORRECTION_FORM = "https://tally.so/r/WJ5JaJ";
 function correctionFormUrl(o) {
   const q = [
-    ["bust", o.bust_cm], ["gauge_st", o.gauge_sts], ["gauge_row", o.gauge_rows],
-    ["ease", o.ease_preference], ["length_pref", o.length_preference],
-    ["sleeve_len", o.sleeve_length_cm],
-    ["construction", "Knitted in one piece, from the top down (seamless)"],
+    ["age", o.age], ["chest", o.chest_cm], ["neck", o.neck_cm], ["head", o.head_cm],
+    ["upper_arm", o.upper_arm_cm], ["wrist", o.wrist_cm], ["armhole", o.armhole_cm],
+    ["body_len", o.body_length_cm], ["sleeve_len", o.sleeve_length_cm],
+    ["ease_cm", o.ease_cm], ["grow", o.room_to_grow ? "yes" : "no"],
+    ["gauge_st", o.gauge_sts], ["gauge_row", o.gauge_rows],
   ].map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
   return CORRECTION_FORM + "?" + q.join("&");
 }
@@ -1512,8 +1516,10 @@ export default {
     const has_checkpoint = chk ? 1 : 0;
     const checkpoint_html = renderCheckpointHTML(
       chk, chk_circ_cm, chk_depth_cm, SUPPORT_CONTACT,
-      correctionFormUrl({ bust_cm, gauge_sts, gauge_rows, ease_preference: ease_cm,
-                          length_preference: "", sleeve_length_cm })   // TODO kids correction form
+      correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
+                          upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
+                          body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
+                          room_to_grow, gauge_sts, gauge_rows })
     );
     // 2026-11-16: place the box INSIDE the raglan section, where the knitter
     // stops (A/B: re-render the section with the box; C: template splits the
