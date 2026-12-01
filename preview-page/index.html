@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Your pattern preview · Knitpage</title>
+  <style>
+    /* ---------- Reset + base ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #1a1a1a;
+      background: #fafaf8;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p { margin: 0; }
+
+    /* ---------- Layout ---------- */
+    /* Mobile-first single column. From ~640px up, switches to a
+       2-column grid: smaller image on the left, larger summary +
+       Confirm action on the right (the action is the point of this
+       page, so it gets the visual weight). */
+    .page {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 1rem 1rem 2rem;
+    }
+    .page > * + * { margin-top: 0.875rem; }
+
+    .header {
+      text-align: center;
+      padding: 0.25rem 0 0;
+    }
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .header p {
+      margin-top: 0.2rem;
+      font-size: 0.9rem;
+      color: #666;
+    }
+
+    /* Content grid: stacked on mobile, side-by-side from 640px */
+    .content-grid {
+      display: block;
+    }
+    .media-col, .info-col { width: 100%; }
+    .media-col > * + *, .info-col > * + * { margin-top: 0.875rem; }
+
+    /* ---------- Image ---------- */
+    .image-card {
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+      /* Shorter than v1 (was 9/12) so the image takes less visual
+         weight on mobile, leaving more room for the action below. */
+      aspect-ratio: 9 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .image-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 30%; /* show upper torso area, not full body */
+      display: block;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .image-card img.loaded { opacity: 1; }
+    .image-card[hidden] { display: none; } /* display:flex above would override [hidden] */
+    .image-placeholder {
+      padding: 1.5rem;
+      text-align: center;
+      color: #999;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .image-placeholder strong { display: block; color: #555; margin-bottom: 0.4rem; }
+
+    /* Prominent AI-generated badge overlaid on the image itself —
+       so it's impossible to miss, not just a line of fine print. */
+    .ai-badge {
+      position: absolute;
+      top: 0.5rem;
+      left: 0.5rem;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: rgba(20, 18, 16, 0.78);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 0.3rem 0.55rem;
+      border-radius: 999px;
+      backdrop-filter: blur(2px);
+    }
+
+    .disclaimer {
+      font-size: 0.8rem;
+      color: #555;
+      line-height: 1.45;
+      padding: 0 0.25rem;
+    }
+    .disclaimer strong { color: #1a1a1a; }
+    .disclaimer a { color: #555; text-decoration: underline; }
+    .disclaimer a:hover { color: #1a1a1a; }
+
+    /* ---------- Summary ---------- */
+    .summary {
+      background: #fff;
+      border-radius: 12px;
+      padding: 0.875rem 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .summary h2 {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #888;
+      margin-bottom: 0.55rem;
+    }
+    .summary dl { margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 0.35rem; column-gap: 1rem; }
+    .summary dt { color: #666; font-size: 0.9rem; }
+    .summary dd { margin: 0; font-weight: 500; font-size: 0.9rem; text-align: right; }
+
+    /* ---------- Confirm hint ---------- */
+    /* Sets the expectation that Confirm is the step that actually
+       generates and sends the pattern — addresses the "submitted but
+       never clicked Confirm" drop-off case. */
+    .confirm-hint {
+      font-size: 0.82rem;
+      color: #555;
+      text-align: center;
+      padding: 0 0.25rem;
+    }
+
+    /* ---------- Buttons ---------- */
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    button, .button {
+      font: inherit;
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+    }
+    button:active, .button:active { transform: scale(0.99); }
+    .btn-primary {
+      background: #1a1a1a;
+      color: #fff;
+      /* Larger + slightly heavier than v1 so it reads as THE action
+         on the page, especially in the wider 2-col layout. */
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .btn-primary:hover { background: #333; }
+    .btn-primary:disabled { background: #888; cursor: wait; }
+    .btn-secondary {
+      background: #fff;
+      color: #1a1a1a;
+      border-color: #ddd;
+    }
+    .btn-secondary:hover { border-color: #1a1a1a; }
+
+    /* ---------- States ---------- */
+    .state-loading, .state-error, .state-confirmed {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: #555;
+    }
+    .state-loading .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #1a1a1a;
+      border-radius: 50%;
+      margin: 0 auto 1rem;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .state-error h2 { font-size: 1.1rem; margin-bottom: 0.5rem; color: #1a1a1a; }
+    .state-confirmed h2 { font-size: 1.3rem; margin-bottom: 0.75rem; color: #1a1a1a; }
+    .state-confirmed .check {
+      font-size: 3rem;
+      color: #2a8c4a;
+      margin-bottom: 1rem;
+    }
+
+    [hidden] { display: none !important; }
+
+    /* ---------- Wider screens: 2-column layout ---------- */
+    @media (min-width: 640px) {
+      .page { max-width: 720px; }
+      .content-grid {
+        display: grid;
+        /* Image column intentionally narrower — it's a reference
+           illustration, not the focus. Info column gets the room. */
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .image-card { aspect-ratio: 9 / 11; }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="page">
+    <!-- Loading state -->
+    <section id="state-loading" class="state-loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Preparing your preview…</p>
+    </section>
+
+    <!-- Ready state -->
+    <section id="state-ready" hidden>
+      <header class="header">
+        <h1>Here's your sweater</h1>
+        <p>Review the details before we make your pattern</p>
+      </header>
+
+      <div class="content-grid">
+        <div class="media-col">
+          <!-- 2026-10-13: AI images removed (Ravelry Testing Pool bans AI
+               images). Brioche orders show the real sample photo; other
+               garments show no picture. See loadImage(). -->
+          <div class="image-card" id="image-card" hidden>
+            <img id="preview-image" alt="The sample brioche pullover" />
+          </div>
+
+          <p class="disclaimer">
+            <span id="image-note"></span>
+            As you knit, check your gauge, width, and length regularly.
+            Get in touch at <a id="contact-link" href="#">our email</a> if you have questions.
+          </p>
+        </div>
+
+        <div class="info-col">
+          <div class="summary">
+            <h2>Your inputs</h2>
+            <dl id="summary-list"></dl>
+          </div>
+
+          <p class="confirm-hint">
+            Clicking <strong>Confirm</strong> below generates your pattern and emails it to you —
+            this step is required, so don't forget it!
+          </p>
+
+          <div class="actions">
+            <button id="btn-confirm" class="btn-primary">Confirm — make my pattern</button>
+            <button id="btn-edit" class="btn-secondary">Edit my answers</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Confirmed state -->
+    <section id="state-confirmed" class="state-confirmed" hidden>
+      <div class="check" aria-hidden="true">✓</div>
+      <h2>Your pattern is on its way</h2>
+      <p>We're generating your pattern now. Check your email in about 5 minutes.</p>
+    </section>
+
+    <!-- Error state -->
+    <section id="state-error" class="state-error" hidden>
+      <h2 id="error-title">Something went wrong</h2>
+      <p id="error-message">Please try again or re-submit the form.</p>
+      <div class="actions" style="margin-top: 1.5rem;">
+        <button id="btn-retry" class="btn-secondary">Re-submit form</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ────────────────────────────────────────────────────────────────
+    // Config — change these in one place if needed.
+    // ────────────────────────────────────────────────────────────────
+    const CONFIG = {
+      API_BASE: "https://preview-api.yulia-rovchak.workers.dev",
+      TALLY_FORM_URL: "https://tally.so/r/RGRXVK",
+      // 2026-12-01: TDCR Kids orders come from their own form; "Edit my
+      // answers" / "Re-submit" must send kids customers back there.
+      KIDS_TALLY_FORM_URL: "https://tally.so/r/Qo52p1",
+      CONTACT_EMAIL: "yulia@knitpage.com",
+      IMAGE_BASE: "/images",
+      IMAGE_EXT: "webp", // changed from png in v1 — compressed library
+      // Race-condition retry: page may load before tally-receiver has
+      // finished its KV write. We retry /api/preview on 404 a few times.
+      RETRY_DELAYS_MS: [500, 1500, 3000],
+    };
+
+    // Set once the preview has loaded (kids orders → kids form).
+    let isKidsOrder = false;
+
+    // ────────────────────────────────────────────────────────────────
+    // DOM refs
+    // ────────────────────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const states = {
+      loading:   $("state-loading"),
+      ready:     $("state-ready"),
+      confirmed: $("state-confirmed"),
+      error:     $("state-error"),
+    };
+
+    function showState(name) {
+      Object.entries(states).forEach(([k, el]) => { el.hidden = (k !== name); });
+    }
+
+    function showError(title, message) {
+      $("error-title").textContent = title;
+      $("error-message").textContent = message;
+      showState("error");
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // Submission ID extraction
+    // ────────────────────────────────────────────────────────────────
+    function getSubmissionId() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("submission_id") || params.get("id");
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // API calls with retry on 404 (handles tally-receiver write race)
+    // ────────────────────────────────────────────────────────────────
+    async function fetchPreviewWithRetry(submissionId) {
+      const url = `${CONFIG.API_BASE}/api/preview?id=${encodeURIComponent(submissionId)}`;
+      const delays = [0, ...CONFIG.RETRY_DELAYS_MS];
+
+      let lastStatus = 0;
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) await sleep(delays[i]);
+        try {
+          const resp = await fetch(url, { method: "GET" });
+          lastStatus = resp.status;
+          if (resp.status === 200) return await resp.json();
+          if (resp.status !== 404) {
+            throw new Error(`Unexpected status ${resp.status}`);
+          }
+        } catch (err) {
+          console.warn(`preview fetch attempt ${i + 1} failed`, err);
+        }
+      }
+      const e = new Error("Preview not available");
+      e.lastStatus = lastStatus;
+      throw e;
+    }
+
+    async function postConfirm(submissionId) {
+      const resp = await fetch(`${CONFIG.API_BASE}/api/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: submissionId }),
+      });
+      if (resp.status === 404) {
+        const err = new Error("Submission expired");
+        err.code = "expired";
+        throw err;
+      }
+      if (!resp.ok) {
+        const err = new Error(`Confirm failed (${resp.status})`);
+        err.code = "server";
+        throw err;
+      }
+      return await resp.json();
+    }
+
+    function sleep(ms) {
+      return new Promise((res) => setTimeout(res, ms));
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // Rendering
+    // ────────────────────────────────────────────────────────────────
+    function renderSummary(inputs) {
+      const list = $("summary-list");
+      list.innerHTML = "";
+
+      // 2026-10-13: every input any calculator uses; a row is shown only
+      // when the customer gave that value (empty rows hidden, e.g. Length
+      // for brioche, armhole/body length for non-brioche orders).
+      // 2026-12-01: TDCR Kids rows (child's age, chest, neck, head, wrist,
+      // ease in cm, room to grow). Adult rows are absent from kids orders
+      // and vice versa, so the same list serves both.
+      const cm = (v) => (v != null && v !== "" ? `${v} cm` : null);
+      const rows = [
+        { label: "Child's age",              value: inputs.age != null ? `${inputs.age}` : null },
+        { label: "Bust",                     value: cm(inputs.bust_cm) },
+        { label: "Chest",                    value: cm(inputs.chest_cm) },
+        { label: "Neck",                     value: cm(inputs.neck_cm) },
+        { label: "Head",                     value: cm(inputs.head_cm) },
+        { label: "Upper arm circumference",  value: cm(inputs.upper_arm_cm) },
+        { label: "Wrist",                    value: cm(inputs.wrist_cm) },
+        { label: "Armhole depth",            value: cm(inputs.armhole_cm) },
+        { label: "Body length",              value: cm(inputs.body_length_cm) },
+        { label: "Sleeve length",            value: cm(inputs.sleeve_length_cm) },
+        { label: "V-neck depth",             value: cm(inputs.v_neck_depth_cm) },
+        { label: "Gauge",
+          value: inputs.gauge_st != null && inputs.gauge_row != null
+            ? `${inputs.gauge_st} sts × ${inputs.gauge_row} rows / 10 cm` : null },
+        { label: "Fit",                      value: inputs.ease ? capitalize(inputs.ease) : null },
+        { label: "Ease",                     value: cm(inputs.ease_cm) },
+        { label: "Room to grow",             value: inputs.room_to_grow ? capitalize(inputs.room_to_grow) : null },
+        { label: "Length",                   value: inputs.length ? capitalize(inputs.length) : null },
+      ].filter((r) => r.value);
+
+      for (const r of rows) {
+        const dt = document.createElement("dt"); dt.textContent = r.label;
+        const dd = document.createElement("dd"); dd.textContent = r.value;
+        list.appendChild(dt); list.appendChild(dd);
+      }
+    }
+
+    function capitalize(s) {
+      return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+    }
+
+    // Normalise Tally dropdown text to the short token used in filenames.
+    // Tally returns full option text e.g. "close fit", "relaxed fit";
+    // filenames use the first word only: close, relaxed, oversized.
+    // Length is already a single word (cropped, standard, long) — safe to pass through.
+    function normaliseEase(ease) {
+      if (!ease) return ease;
+      const s = ease.toLowerCase().trim();
+      if (s.startsWith("close"))    return "close";
+      if (s.startsWith("relaxed"))  return "relaxed";
+      if (s.startsWith("oversized")) return "oversized";
+      return s; // fallback: pass through unchanged
+    }
+
+    // toTitle: "CARDIGAN" → "Cardigan", "SIS" → "Sis", etc.
+    // Needed because Cardigan files are title-case; SIS/SACASIS/TDCR are all-caps.
+    // So we only apply this for CARDIGAN.
+    function toTitle(s) {
+      if (!s) return s;
+      if (s.toUpperCase() === "CARDIGAN") return "Cardigan";
+      return s; // SIS, SACASIS, TDCR stay as-is
+    }
+
+    // 2026-10-13: real photo only, no AI images (Ravelry rule).
+    // Brioche is recognised from garment_type, exactly as the pipeline
+    // does (isBrioche). The old AI library (/images/{construction}_{size}_
+    // {ease}_{length}.webp, chosen from preview-api's `image` object) is no
+    // longer used; preview-api still sends `image`, which is now ignored.
+    const BRIOCHE_PHOTO =
+      "https://raw.githubusercontent.com/Knitdev-dev/sis-pattern-pipeline/main/assets/brioche/brioche-01-cover.jpg";
+
+    function loadImage(image, inputs) {
+      const card = $("image-card");
+      const img = $("preview-image");
+      const note = $("image-note");
+      const isBrioche =
+        typeof inputs?.garment_type === "string" &&
+        inputs.garment_type.toLowerCase().includes("brioche");
+
+      if (!isBrioche) {
+        card.hidden = true;
+        note.textContent = "";
+        return;
+      }
+
+      note.innerHTML =
+        "<strong>Our sample sweater</strong>, knitted for a 97 cm bust with 10 cm ease. " +
+        "Your pattern is calculated for your own measurements and gauge.";
+      img.onload = () => img.classList.add("loaded");
+      img.onerror = () => { card.hidden = true; }; // no photo rather than a broken one
+      img.src = BRIOCHE_PHOTO;
+      card.hidden = false;
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // Confirm flow
+    // ────────────────────────────────────────────────────────────────
+    let confirmInFlight = false;
+    async function handleConfirm() {
+      if (confirmInFlight) return;
+      confirmInFlight = true;
+
+      const btn = $("btn-confirm");
+      btn.disabled = true;
+      btn.textContent = "Sending…";
+
+      try {
+        await postConfirm(currentSubmissionId);
+        showState("confirmed");
+      } catch (err) {
+        if (err.code === "expired") {
+          showError(
+            "Session expired",
+            "Your preview has expired. Please re-submit the form to start over."
+          );
+        } else {
+          showError(
+            "Could not send",
+            "Something went wrong on our end. Please try again in a moment."
+          );
+        }
+        btn.disabled = false;
+        btn.textContent = "Confirm — make my pattern";
+      } finally {
+        confirmInFlight = false;
+      }
+    }
+
+    function handleEdit() {
+      window.location.href = isKidsOrder ? CONFIG.KIDS_TALLY_FORM_URL : CONFIG.TALLY_FORM_URL;
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // Init
+    // ────────────────────────────────────────────────────────────────
+    let currentSubmissionId = null;
+
+    async function init() {
+      $("contact-link").href = `mailto:${CONFIG.CONTACT_EMAIL}`;
+      $("contact-link").textContent = CONFIG.CONTACT_EMAIL;
+
+      $("btn-confirm").addEventListener("click", handleConfirm);
+      $("btn-edit").addEventListener("click", handleEdit);
+      $("btn-retry").addEventListener("click", handleEdit);
+
+      currentSubmissionId = getSubmissionId();
+      if (!currentSubmissionId) {
+        showError(
+          "Missing submission ID",
+          "This page was opened without a submission ID. Please submit the form first."
+        );
+        return;
+      }
+
+      try {
+        const data = await fetchPreviewWithRetry(currentSubmissionId);
+        isKidsOrder = data?.inputs?.product === "tdcr_kids";
+
+        if (data.consumed) {
+          showState("confirmed");
+          return;
+        }
+
+        renderSummary(data.inputs);
+        loadImage(data.image, data.inputs);
+        showState("ready");
+      } catch (err) {
+        console.error("preview load failed", err);
+        if (err.lastStatus === 404) {
+          showError(
+            "Preview not found",
+            "We couldn't find your submission. It may have expired — please re-submit the form."
+          );
+        } else {
+          showError(
+            "Could not load preview",
+            "There was a problem loading your preview. Please try again."
+          );
+        }
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
