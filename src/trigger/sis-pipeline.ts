@@ -30,6 +30,35 @@ interface TdcrPayload {
   Resume_inc_rounds?: number;
 }
 
+// TDCR Kids (product No 4, 2026-12-01). Comes only from the kids' Tally
+// form (formId Qo52p1); fields are the child's measurements. Bust_cm is set
+// to the chest so the shared helpers (file name, auto-send guards) work.
+interface TdcrKidsPayload {
+  email?: string;
+  product: "tdcr_kids";
+  Kids_age: number;
+  Kids_chest_cm: number;
+  Kids_neck_cm: number;
+  Kids_head_cm: number;
+  Kids_upper_arm_cm: number;
+  Kids_wrist_cm: number;
+  Kids_armhole_cm: number;
+  Kids_body_length_cm: number;
+  Sleeve_length_cm: number;
+  Kids_ease_cm: number;
+  Kids_room_to_grow: string;   // "yes" | "no"
+  Gauge_st: number;
+  Gauge_row: number;
+  Bust_cm: number;
+  __holdReasons?: string[];
+  // Resume (kids' correction form WJ5JaJ), same meaning as on TdcrPayload.
+  Resume_rounds_worked?: number;
+  Resume_sts_on_needle?: number;
+  Resume_circ_cm?: number;
+  Resume_depth_cm?: number;
+  Resume_inc_rounds?: number;
+}
+
 interface SisPayload {
   email?: string;
   Bust_cm: number;
@@ -987,6 +1016,236 @@ export const tdcrPipelineTask = task({
   },
 });
 
+// ── TDCR Kids pipeline (product No 4, 2026-12-01) ─────────────────────
+// Same shape as tdcrPipelineTask: calculator → checks → deterministic
+// formatter (template tdcr_kids_pattern_template) → PDF → approval/auto-send
+// → email. Differences:
+//   - inputs are the child's measurements (spec: claude/tdcr_kids_spec.md);
+//   - there is no kids validator yet (spec step 5), so the calculator's own
+//     closure checks are the gate, and EVERY kids pattern is held for manual
+//     approval (__holdReasons) until the validator exists;
+//   - resume mode via the kids' correction form (Tally WJ5JaJ).
+// Env: TDCR_KIDS_CALCULATOR_URL, TDCR_KIDS_CALCULATOR_API_KEY.
+export const tdcrKidsPipelineTask = task({
+  id: "tdcr-kids-pipeline",
+  maxDuration: 1800,
+  retry: { maxAttempts: 2 },
+
+  run: async (payload: TdcrKidsPayload, { ctx }) => {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const adminEmail = process.env.ADMIN_EMAIL!;
+    const fromEmail = process.env.FROM_EMAIL!;
+
+    logger.log("TDCR Kids pipeline started", {
+      chest: payload.Kids_chest_cm,
+      age: payload.Kids_age,
+      email: payload.email,
+      runId: ctx.run.id,
+    });
+
+    const calcInput: any = {
+      age: payload.Kids_age,
+      chest_cm: payload.Kids_chest_cm,
+      neck_cm: payload.Kids_neck_cm,
+      head_cm: payload.Kids_head_cm,
+      upper_arm_cm: payload.Kids_upper_arm_cm,
+      wrist_cm: payload.Kids_wrist_cm,
+      armhole_cm: payload.Kids_armhole_cm,
+      body_length_cm: payload.Kids_body_length_cm,
+      sleeve_length_cm: payload.Sleeve_length_cm,
+      ease_cm: payload.Kids_ease_cm,
+      room_to_grow: payload.Kids_room_to_grow,
+      gauge_sts: payload.Gauge_st,
+      gauge_rows: payload.Gauge_row,
+    };
+
+    // ── Resume (kids' correction form) ──
+    const resumeFields = [
+      payload.Resume_rounds_worked, payload.Resume_sts_on_needle,
+      payload.Resume_circ_cm, payload.Resume_depth_cm,
+    ];
+    const resumeCount = resumeFields.filter((v) => v !== undefined && v !== null).length;
+    const isResume = resumeCount === 4;
+    if (resumeCount > 0 && !isResume) {
+      const msg = `Kids resume submission is incomplete: ${resumeCount} of 4 measurement fields supplied. Not processed.`;
+      await sendAlert(resend, fromEmail, adminEmail, "TDCR Kids resume submission incomplete", msg, payload);
+      return { status: "resume_incomplete", runId: ctx.run.id };
+    }
+    if (isResume) {
+      calcInput.resume = {
+        rounds_worked: payload.Resume_rounds_worked,
+        sts_on_needle: payload.Resume_sts_on_needle,
+        measured_circ_cm: payload.Resume_circ_cm,
+        measured_depth_cm: payload.Resume_depth_cm,
+      };
+      if (payload.Resume_inc_rounds !== undefined && payload.Resume_inc_rounds !== null) {
+        calcInput.resume.inc_rounds_worked = payload.Resume_inc_rounds;
+      }
+      logger.log("TDCR Kids resume request", { resume: calcInput.resume });
+    }
+
+    // ── Step 1: Calculator ────────────────────────────────────────
+    // Deterministic: an error response is a real input problem, not a blip,
+    // but a network failure is worth one more try.
+    let calcJson: any;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const calcResult = await callWorker(
+        process.env.TDCR_KIDS_CALCULATOR_URL!,
+        process.env.TDCR_KIDS_CALCULATOR_API_KEY!,
+        calcInput
+      );
+      const msg = calcResult.error || calcResult.data?.error;
+      if (msg) {
+        logger.error(`TDCR Kids Calculator attempt ${attempt} failed`, { msg });
+        if (attempt === 2) {
+          await sendAlert(resend, fromEmail, adminEmail, "TDCR Kids Calculator error", msg, payload);
+          throw new Error(`TDCR Kids Calculator failed: ${msg}`);
+        }
+        continue;
+      }
+      calcJson = calcResult.data;
+      break;
+    }
+
+    // ── Step 2: Calculator's own checks (kids validator still to come) ──
+    if (calcJson.calculation_error) {
+      await sendAlert(
+        resend, fromEmail, adminEmail,
+        "TDCR Kids calculation failed",
+        `${calcJson.error_detail || "calculation_error"} (incompatibility: ${calcJson.incompatibility ?? "none"})`,
+        payload
+      );
+      if (payload.email) {
+        await resend.emails.send({
+          from: fromEmail,
+          to: [payload.email],
+          subject: "Your knitting pattern — we're checking something",
+          html: `<p>Thank you for your order. We noticed a small issue with the calculations and our team will review and send your pattern shortly.</p>`,
+        });
+      }
+      return { status: "calculation_failed", detail: calcJson.error_detail, runId: ctx.run.id };
+    }
+
+    // ── Resume review gate (same rule as adult TDCR) ──────────────
+    if (calcJson.resume_review_required === 1) {
+      await resend.emails.send({
+        from: fromEmail,
+        to: [adminEmail],
+        subject: `⚠️ TDCR Kids resume needs review — ${payload.email || "no email"} — ${calcJson.resume_reason}`,
+        html: `
+          <h2>Kids resume could not be solved automatically</h2>
+          <p><strong>Run ID:</strong> ${ctx.run.id}</p>
+          <p><strong>Customer:</strong> ${payload.email || "no email"}</p>
+          <p><strong>Reason code:</strong> ${calcJson.resume_reason}</p>
+          <p><strong>What happened:</strong><br/>${calcJson.resume_detail}</p>
+          <p>Reported: rounds ${payload.Resume_rounds_worked}, sts ${payload.Resume_sts_on_needle}, circumference ${payload.Resume_circ_cm} cm, depth ${payload.Resume_depth_cm} cm, increase rounds ${payload.Resume_inc_rounds ?? "not given"}</p>
+          <p>No pattern was generated and nothing was sent to the customer.</p>
+        `,
+      });
+      return { status: "resume_review", reason: calcJson.resume_reason, runId: ctx.run.id };
+    }
+
+    // ── Step 3: Formatter — deterministic, kids template ─────────
+    const formatResult = await callWorker(
+      process.env.BRIOCHE_FORMATTER_URL!,
+      process.env.BRIOCHE_FORMATTER_API_KEY!,
+      { calcJson, template_key: "tdcr_kids_pattern_template" }
+    );
+    if (formatResult.error || !formatResult.data?.ok) {
+      const msg = formatResult.error || formatResult.data?.error || "Formatter returned ok:false";
+      await sendAlert(resend, fromEmail, adminEmail, "TDCR Kids Formatter error", msg, payload);
+      throw new Error(`TDCR Kids Formatter failed: ${msg}`);
+    }
+    const patternHtml = formatResult.data.html;
+    logger.log("TDCR Kids Pattern HTML generated", { chars: patternHtml.length });
+
+    // ── Step 3b: interactive web version (non-fatal) ──────────────
+    await storePatternHtml(resend, fromEmail, adminEmail, patternHtml, payload);
+
+    // ── Step 4: Calculation log ───────────────────────────────────
+    const calcLog = [
+      `Inputs: age ${calcJson.age}, chest ${calcJson.chest_cm} cm + ease ${calcJson.ease_cm} cm, neck ${calcJson.neck_in_cm}, head ${calcJson.head_cm}, upper arm ${calcJson.upper_arm_body_cm}, wrist ${calcJson.wrist_cm}, armhole ${calcJson.armhole_in_cm}, body ${calcJson.body_length_in_cm}, sleeve ${calcJson.sleeve_length_cm}, room to grow ${calcJson.room_to_grow ? "yes" : "no"}, gauge ${calcJson.Gauge_sts} x ${calcJson.Gauge_rows}`,
+      `Neckband: cast-on ${calcJson.N_sts} sts (from neck ${calcJson.CO_from_neck}${calcJson.co_raised_for_head ? ", raised for head" : ""}), stretches to ${calcJson.neck_stretched_cm} cm (needs ${calcJson.head_needed_cm}); after increase ${calcJson.Y1_sts} sts`,
+      `Short rows ${calcJson.sr_rows}; schedule ${calcJson.scenario}, raglan_pairs ${calcJson.raglan_pairs}, armhole ${calcJson.armhole_depth_cm} cm`,
+      `Divide: UA ${calcJson.UA}, body ${calcJson.B_sts} sts, sleeve ${calcJson.SL_sts} sts`,
+      `Sleeve: dec every ${calcJson.dec_every_nth_ordinal} x ${calcJson.dec_rounds}, cuff ${calcJson.CU_sts} sts (${calcJson.cuff_cm} cm), cuff rib ${calcJson.cuff_rib_total_cm} cm`,
+      `Finished: chest ${calcJson.finished_chest_cm} cm, upper arm ${calcJson.finished_upper_arm_cm} cm, body ${calcJson.body_length_cm} cm, sleeve ${calcJson.sleeve_total_cm} cm`,
+      `Checks: ${JSON.stringify(calcJson.checks || {})}`,
+    ].join("\n");
+
+    // ── Step 5: PDF ───────────────────────────────────────────────
+    let pdfBuffer: ArrayBuffer;
+    try {
+      pdfBuffer = await htmlToPdf(patternHtml);
+    } catch (e: any) {
+      await sendAlert(resend, fromEmail, adminEmail, "TDCR Kids PDF generation failed", e.message, payload);
+      throw e;
+    }
+    const pdfBase64 = bufferToBase64(pdfBuffer);
+
+    // ── Step 6: Approval — always manual until the kids validator exists ──
+    payload.__holdReasons = [
+      ...(payload.__holdReasons || []),
+      "TDCR Kids beta: no kids validator yet — every kids pattern is approved by hand",
+    ];
+    const approved = await waitForApproval(resend, fromEmail, pdfBase64, "TDCR_Kids", payload, ctx.run.id, calcLog);
+    if (!approved) {
+      logger.log("TDCR Kids pattern rejected — not sending to customer");
+      return { status: "rejected", runId: ctx.run.id };
+    }
+
+    // ── Step 7: Send to customer ──────────────────────────────────
+    const isResumeOut = calcJson.resume_ok === 1;
+    if (payload.email) {
+      await resend.emails.send({
+        from: fromEmail,
+        to: [payload.email],
+        subject: isResumeOut
+          ? "Your revised kids' knitting pattern 🧶"
+          : "Your personalised kids' knitting pattern is ready 🧶",
+        html: isResumeOut
+          ? `
+          <p>Hello,</p>
+          <p>Thank you for sending your measurements. Your revised pattern is attached.</p>
+          <p>It picks up from where you are — the yoke increase instructions replace
+             the ones in your original pattern from this point on, and the sleeve
+             section has been adjusted too. Everything you have already knitted stays
+             as it is.</p>
+          <p>Keep knitting at the same tension you have been using: the revised
+             numbers are built around it.</p>
+          <p>If anything is unclear, simply reply to this email.</p>
+          <p>Happy knitting!</p>
+        `
+          : `
+          <p>Hello,</p>
+          <p>Thank you for your order. Your personalised kids' top-down raglan sweater pattern is attached as a PDF.</p>
+          <p>If you have any questions, simply reply to this email.</p>
+          <p>Happy knitting!</p>
+        `,
+        attachments: [{ filename: patternFileName("TDCR_Kids", payload, isResumeOut), content: pdfBase64 }],
+      });
+      logger.log("TDCR Kids Pattern PDF sent to customer", { to: payload.email });
+    }
+
+    // ── Step 8: Admin copy ────────────────────────────────────────
+    if (metadata.get("outcome") !== "auto-sent") await resend.emails.send({
+      from: fromEmail,
+      to: [adminEmail],
+      subject: `✅ TDCR Kids Pattern SENT — ${payload.email || "no email"} — Chest ${payload.Kids_chest_cm}cm, age ${payload.Kids_age}`,
+      html: `
+        <h2>TDCR Kids pattern sent</h2>
+        <p><strong>Run ID:</strong> ${ctx.run.id}</p>
+        <p><strong>Customer:</strong> ${payload.email || "no email"}</p>
+        <pre style="background:#f5f5f5;padding:12px">${calcLog}</pre>
+      `,
+      attachments: [{ filename: patternFileName("TDCR_Kids", payload, isResumeOut), content: pdfBase64 }],
+    });
+
+    logger.log("TDCR Kids Pipeline complete ✅");
+    return { status: "success", runId: ctx.run.id };
+  },
+});
+
 // briochePipelineTask -- add this to sis-pipeline-v5.ts, alongside
 // sisPipelineTask / sisCardiganPipelineTask / tdcrPipelineTask.
 //
@@ -1316,7 +1575,11 @@ export const tallyWebhookTask = task({
     // Cardigan is its own pipeline (different shape, different formatter
     // template) but shares calculator + validator workers via Variant.
     // SIS pullover is the default.
-    if (isBrioche) {
+    if (fields.product === 'tdcr_kids') {
+      const handle = await tdcrKidsPipelineTask.trigger(fields);
+      logger.log("TDCR Kids pipeline triggered", { runId: handle.id });
+      return { status: "triggered", pipeline: "tdcr-kids", runId: handle.id };
+    } else if (isBrioche) {
     const handle = await briochePipelineTask.trigger(fields);
     logger.log("Brioche pipeline triggered", { runId: handle.id });
     return { status: "triggered", pipeline: "brioche", runId: handle.id };
@@ -1342,6 +1605,7 @@ export const tallyWebhookTask = task({
 // bust can be told apart at a glance.
 const PDF_KIND: Record<string, string> = {
   SIS: "SetInSweater", Cardigan: "Cardigan", TDCR: "RoundNeckRaglan", Brioche: "BriocheRaglan",
+  TDCR_Kids: "KidsRoundNeckRaglan",
 };
 function patternFileName(label: string, payload: any, revised = false): string {
   const clean = (v: any) => String(v ?? "").trim().replace(/[^A-Za-z0-9.]+/g, "");
@@ -1570,7 +1834,120 @@ function bufferToBase64(buffer: ArrayBuffer): string {
 
 // ── Field extraction ──────────────────────────────────────────────────
 
+// ── TDCR Kids form (2026-12-01) ──────────────────────────────────────
+// Recognised by the Tally form id: the kids form has no garment question.
+// Labels matched by keyword, like the resume questions below, so wording
+// edits on the form don't silently break it.
+export const KIDS_FORM_ID = "Qo52p1";
+
+function extractKidsFields(payload: any): any {
+  const fields: any[] = payload.data?.fields || [];
+  const find = (...words: string[]) => fields.find((f) => {
+    const l = String(f?.label || "").toLowerCase();
+    return words.every((w) => l.includes(w));
+  });
+  const num = (...words: string[]) => {
+    const f = find(...words);
+    const v = f ? parseFloat(f.value) : NaN;
+    return Number.isFinite(v) ? v : undefined;
+  };
+  const choice = (...words: string[]) => {
+    const f = find(...words);
+    if (!f) return undefined;
+    const v = Array.isArray(f.value) ? f.value[0] : f.value;
+    const opt = (f.options || []).find((o: any) => o.id === v);
+    return opt ? String(opt.text).trim().toLowerCase() : undefined;
+  };
+  const emailField = fields.find((f) => f.type === "INPUT_EMAIL" || String(f.label || "").toLowerCase().includes("email"));
+  const r: any = {
+    product: "tdcr_kids",
+    email: emailField?.value,
+    Kids_age: num("age"),
+    Kids_chest_cm: num("chest"),
+    Kids_neck_cm: num("neck"),
+    Kids_head_cm: num("head"),
+    Kids_upper_arm_cm: num("upper arm"),
+    Kids_wrist_cm: num("wrist"),
+    Kids_armhole_cm: num("armhole"),
+    Kids_body_length_cm: num("body length"),
+    Sleeve_length_cm: num("sleeve length"),
+    Kids_ease_cm: num("ease"),
+    Kids_room_to_grow: choice("room to grow"),
+    Gauge_st: num("stitches", "10 cm"),
+    Gauge_row: num("rows", "10 cm"),
+  };
+  r.Bust_cm = r.Kids_chest_cm;
+  for (const k of Object.keys(r)) {
+    if (k === "email") continue;
+    if (r[k] === undefined || r[k] === null || r[k] === "") {
+      return { error: `Missing required kids field: ${k}` };
+    }
+  }
+  return r;
+}
+
+// Kids' correction form (mid-yoke checkpoint, 2026-12-01). The original
+// kids order arrives as HIDDEN fields named exactly as the prefilled link's
+// query parameters (set by correctionFormUrl in tdcr-kids-calculator.js) —
+// matched by exact name, not keyword: "neck" would also match "neckband" and
+// "ease" would match "increase" in the measurement questions.
+export const KIDS_CORRECTION_FORM_ID = "WJ5JaJ";
+
+function extractKidsCorrectionFields(payload: any): any {
+  const fields: any[] = payload.data?.fields || [];
+  const byName = (name: string) => fields.find((f) => String(f?.label || "").trim().toLowerCase() === name);
+  const num = (name: string) => { const f = byName(name); const v = f ? parseFloat(f.value) : NaN; return Number.isFinite(v) ? v : undefined; };
+  const str = (name: string) => { const f = byName(name); return f && f.value != null ? String(f.value).trim().toLowerCase() : undefined; };
+  const emailField = fields.find((f) => f.type === "INPUT_EMAIL" || String(f.label || "").toLowerCase().includes("email"));
+  const r: any = {
+    product: "tdcr_kids",
+    email: emailField?.value,
+    Kids_age: num("age"),
+    Kids_chest_cm: num("chest"),
+    Kids_neck_cm: num("neck"),
+    Kids_head_cm: num("head"),
+    Kids_upper_arm_cm: num("upper_arm"),
+    Kids_wrist_cm: num("wrist"),
+    Kids_armhole_cm: num("armhole"),
+    Kids_body_length_cm: num("body_len"),
+    Sleeve_length_cm: num("sleeve_len"),
+    Kids_ease_cm: num("ease_cm"),
+    Kids_room_to_grow: str("grow"),
+    Gauge_st: num("gauge_st"),
+    Gauge_row: num("gauge_row"),
+  };
+  r.Bust_cm = r.Kids_chest_cm;
+  for (const k of Object.keys(r)) {
+    if (k === "email") continue;
+    if (r[k] === undefined || r[k] === null || r[k] === "") {
+      return { error: `Kids correction: missing hidden field for ${k} (prefilled link incomplete?)` };
+    }
+  }
+  // Same keyword rules as the adult resume questions (identical wording).
+  const resumeRules: Array<{ key: string; needles: string[] }> = [
+    { key: "Resume_inc_rounds",    needles: ["increase", "round"] },
+    { key: "Resume_rounds_worked", needles: ["round", "worked"] },
+    { key: "Resume_sts_on_needle", needles: ["stitch", "needle"] },
+    { key: "Resume_circ_cm",       needles: ["circumference"] },
+    { key: "Resume_depth_cm",      needles: ["depth"] },
+  ];
+  for (const field of fields) {
+    const label = String(field.label || "").toLowerCase();
+    if (!label) continue;
+    for (const rule of resumeRules) {
+      if (r[rule.key] !== undefined) continue;
+      if (!rule.needles.every((n) => label.includes(n))) continue;
+      const v = parseFloat(field.value);
+      if (Number.isFinite(v)) r[rule.key] = v;
+      break;
+    }
+  }
+  return r;
+}
+
 export function extractTallyFields(payload: TallyWebhookPayload): any {
+  if ((payload as any)?.data?.formId === KIDS_FORM_ID) return extractKidsFields(payload);
+  if ((payload as any)?.data?.formId === KIDS_CORRECTION_FORM_ID) return extractKidsCorrectionFields(payload);
   try {
     const result: any = {};
 
