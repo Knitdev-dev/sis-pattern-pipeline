@@ -888,6 +888,7 @@ function correctionFormUrl(o) {
     ["body_len", o.body_length_cm], ["sleeve_len", o.sleeve_length_cm],
     ["ease_cm", o.ease_cm], ["grow", o.room_to_grow ? "yes" : "no"],
     ["gauge_st", o.gauge_sts], ["gauge_row", o.gauge_rows],
+    ["raglan_style", o.arch_active ? "arches" : "classic"],
   ].map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
   return CORRECTION_FORM + "?" + q.join("&");
 }
@@ -1711,7 +1712,7 @@ export default {
       correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
                           upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
                           body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
-                          room_to_grow, gauge_sts, gauge_rows })
+                          room_to_grow, gauge_sts, gauge_rows, arch_active })
     );
     // 2026-11-16: place the box INSIDE the raglan section, where the knitter
     // stops (A/B: re-render the section with the box; C: template splits the
@@ -1773,7 +1774,13 @@ export default {
       // which is where the checkpoint sits by construction.
       const inc_worked = (sts - Y2_total) / 8;
       resume_inc_worked = inc_worked;
-      if (!Number.isInteger(inc_worked) || inc_worked < 0) {
+      if (arch_active) {
+        // Parked 2 Dec 2026: the resume solver re-plans a classic raglan only.
+        resume_review_required = 1;
+        resume_reason = "arches_manual";
+        resume_detail = "Arches order — mid-yoke correction is handled by hand for now "
+          + "(spec to-do, parked 2 Dec 2026).";
+      } else if (!Number.isInteger(inc_worked) || inc_worked < 0) {
         resume_review_required = 1;
         resume_reason = "stitch_count_unexpected";
         resume_detail = "A stitch count of " + sts + " does not correspond to a whole "
@@ -2094,7 +2101,7 @@ export default {
           correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
             upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
             body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
-            room_to_grow, gauge_sts, gauge_rows }))
+            room_to_grow, gauge_sts, gauge_rows, arch_active }))
           .replace(/raglan increase rounds/, "increase rounds")
           .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
       }

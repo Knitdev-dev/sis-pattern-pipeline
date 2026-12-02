@@ -47,6 +47,7 @@ interface TdcrKidsPayload {
   Sleeve_length_cm: number;
   Kids_ease_cm: number;
   Kids_room_to_grow: string;   // "yes" | "no"
+  Kids_raglan_style?: string;  // "Classic raglan" | "Arches" (optional; older orders have none)
   Gauge_st: number;
   Gauge_row: number;
   Bust_cm: number;
@@ -1055,6 +1056,7 @@ export const tdcrKidsPipelineTask = task({
       sleeve_length_cm: payload.Sleeve_length_cm,
       ease_cm: payload.Kids_ease_cm,
       room_to_grow: payload.Kids_room_to_grow,
+      raglan_style: payload.Kids_raglan_style || "",
       gauge_sts: payload.Gauge_st,
       gauge_rows: payload.Gauge_row,
     };
@@ -1883,6 +1885,8 @@ function extractKidsFields(payload: any): any {
       return { error: `Missing required kids field: ${k}` };
     }
   }
+  // Optional (added 2 Dec 2026): raglan style — "Arches" switches on the arches variation.
+  r.Kids_raglan_style = choice("raglan style") || "";
   return r;
 }
 
@@ -1923,6 +1927,8 @@ function extractKidsCorrectionFields(payload: any): any {
       return { error: `Kids correction: missing hidden field for ${k} (prefilled link incomplete?)` };
     }
   }
+  // Optional hidden field (added 2 Dec 2026); older links have none.
+  r.Kids_raglan_style = str("raglan_style") || "";
   // Same keyword rules as the adult resume questions (identical wording).
   const resumeRules: Array<{ key: string; needles: string[] }> = [
     { key: "Resume_inc_rounds",    needles: ["increase", "round"] },

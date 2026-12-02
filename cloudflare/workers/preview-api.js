@@ -175,6 +175,7 @@ async function handlePreview(request, env, corsHeaders) {
           sleeve_length_cm: k.sleeve_length_cm,
           ease_cm: k.ease_cm,
           room_to_grow: k.room_to_grow,
+          raglan_style: k.raglan_style,
           gauge_st: k.gauge_st,
           gauge_row: k.gauge_row,
         },
@@ -472,6 +473,7 @@ function parseKidsFields(body) {
   if (missing.length) {
     throw new Error("Missing kids field(s): " + missing.join(", "));
   }
+  k.raglan_style = choice("raglan style") || null;   // optional (2 Dec 2026)
   return k;
 }
 
