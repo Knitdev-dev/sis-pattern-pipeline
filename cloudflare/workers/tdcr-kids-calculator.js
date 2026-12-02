@@ -2083,7 +2083,7 @@ export default {
         Rag + ' raglan sts · <strong>' + Y4_slv + '</strong> sts (left sleeve) · ' + Rag +
         ' raglan sts · <strong>' + Y4_lb + '</strong> sts (left back)<br/><strong>Total: ' + Y4_total + ' sts</strong>';
       const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: A2_pairs, Gb: A2_pairs + A3_pairs,
-        spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after });
+        spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after: "" });
       arch_chk = ar.chkInfo;
       let chkHtml = "";
       if (arch_chk) {
