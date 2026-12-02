@@ -115,6 +115,143 @@ function shortRowArches(s) {
   return out;
 }
 
+// ── Arches: pattern text (step 3, 2 Dec 2026) ──
+// Increase at step st (sts away from the raglan sts), arches lean: M1L before
+// the raglan sts, M1R after (WS: M1Lp before, M1Rp after — same order).
+function archIncRS(st, R, nextWord) {
+  const m = nextWord ? "next marker" : "marker";
+  return st === 0
+    ? "knit to " + m + ", M1L, SM, k" + R + ", SM, M1R"
+    : "knit to " + st + (st === 1 ? " st" : " sts") + " before " + m + ", M1L, k" + st + ", SM, k" + R + ", SM, k" + st + ", M1R";
+}
+function archIncWS(st, R, nextWord) {
+  const m = nextWord ? "next marker" : "marker";
+  return st === 0
+    ? "purl to " + m + ", M1Lp, SM, p" + R + ", SM, M1Rp"
+    : "purl to " + st + (st === 1 ? " st" : " sts") + " before " + m + ", M1Lp, p" + st + ", SM, p" + R + ", SM, p" + st + ", M1Rp";
+}
+const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// Short rows with arches. Same rows, turns and increased lines as the plain
+// short rows (template rows 1-8 + repeats); only the increase position changes.
+function renderArchShortRowsHTML(o) {
+  const { R, Phase1, Phase2, sr_turn_first, backArches, frontArches } = o;
+  const counters = { rb: 0, lb: 0, rf: 0, lf: 0 };
+  const stepOf = (line) => {
+    const arches = (line === "rb" || line === "lb") ? backArches : frontArches;
+    let i = counters[line]++;
+    for (const a of arches) { if (i < a) return i; i -= a; }
+    return 0;
+  };
+  const rows = [];
+  let n = 0;
+  const row = (rs, body, inc) => {
+    n++;
+    rows.push('<div class="instr"><strong>Row ' + n + ' (' + (rs ? "RS" : "WS") + '):</strong> ' +
+      body + ' <em>(' + inc + ' sts increased this row)</em></div>');
+  };
+  for (let pr = 0; pr < Phase1 / 2; pr++) {
+    const t = sr_turn_first - 2 * pr;
+    row(true, (n === 0 ? capFirst(archIncRS(stepOf("rb"), R, false))
+                       : "Knit to BOR marker, " + archIncRS(stepOf("rb"), R, true)) +
+      ", knit to " + t + " sts before next marker, turn.", 2);
+    row(false, "Purl to BOR marker, " + archIncWS(stepOf("lb"), R, true) +
+      ", purl to " + t + " sts before next marker, turn.", 2);
+  }
+  for (let pr = 0; pr < Phase2 / 2; pr++) {
+    const tail = pr === 0 ? "2" : "to 2 sts past last turn";
+    const rsStart = n === 0 ? capFirst(archIncRS(stepOf("rb"), R, false))
+                            : "Knit to BOR marker, " + archIncRS(stepOf("rb"), R, true);
+    row(true, rsStart + ", " + archIncRS(stepOf("rf"), R, true) +
+      (pr === 0 ? ", k2, turn." : ", knit to 2 sts past last turn, turn."), 4);
+    row(false, "Purl to BOR marker, " + archIncWS(stepOf("lb"), R, true) + ", " +
+      archIncWS(stepOf("lf"), R, true) +
+      (pr === 0 ? ", p2, turn." : ", purl to 2 sts past last turn, turn."), 4);
+  }
+  return '<p>The increases next to the raglan stitches form small arches: each ' +
+    'increase sits one stitch further from the raglan stitches than the one before.</p>' +
+    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker.</p>';
+}
+// Rounds with arches: defines Rounds A1..Ak (all 4 raglan lines) and, if the
+// body goes on after the sleeves, Rounds B1..Bk (body side only); then the
+// schedule, block by block, with the checkpoint box after a whole block.
+function renderArchRoundsHTML(o) {
+  const { R, k, p, Gs, Gb, spare_top, spare_bottom, Y2_total, checkpoint, after } = o;
+  const used = archPos(Gb, k, p);
+  const type = new Array(used + 1).fill("P");
+  for (let j = 1; j <= Gb; j++) type[archPos(j, k, p)] = (j <= Gs ? "A" : "B") + (((j - 1) % k) + 1);
+  const needB = Gb > Gs;
+  const defA = [], defB = [];
+  for (let i = 1; i <= k; i++) {
+    const st = i - 1;
+    const a = st === 0
+      ? "*Knit to marker, M1L, SM, k" + R + ", SM, M1R*"
+      : "*Knit to " + st + (st === 1 ? " st" : " sts") + " before marker, M1L, k" + st + ", SM, k" + R + ", SM, k" + st + ", M1R*";
+    if (type.indexOf("A" + i) >= 0) defA.push('<div class="instr"><strong>Round A' + i + ' (inc):</strong> ' + a +
+      ' — repeat * to * 3 more times, knit to end of round. <em>(8 sts increased)</em></div>');
+    const b = st === 0
+      ? "*Knit to marker, M1L, SM, k" + R + ", SM, knit to marker, SM, k" + R + ", SM, M1R*"
+      : "*Knit to " + st + (st === 1 ? " st" : " sts") + " before marker, M1L, k" + st + ", SM, k" + R +
+        ", SM, knit to marker, SM, k" + R + ", SM, k" + st + ", M1R*";
+    if (type.indexOf("B" + i) >= 0) defB.push('<div class="instr"><strong>Round B' + i + ' (body-only inc):</strong> ' + b +
+      ' — repeat * to * once more, knit to end of round. <em>(4 body sts increased)</em></div>');
+  }
+  // Blocks → signatures
+  const L = k + p, blocks = [];
+  for (let start = 1; start <= used; start += L) {
+    const seg = type.slice(start, Math.min(start + L, used + 1));
+    const parts = []; let i = 0;
+    while (i < seg.length) {
+      if (seg[i] === "P") { let c = 0; while (i < seg.length && seg[i] === "P") { c++; i++; } parts.push({ P: c }); }
+      else { const L0 = seg[i][0]; const a = seg[i]; let b = a; i++;
+        while (i < seg.length && seg[i] !== "P" && seg[i][0] === L0) { b = seg[i]; i++; }
+        parts.push({ from: a, to: b }); }
+    }
+    let incSts = 0; seg.forEach(t => { if (t[0] === "A") incSts += 8; else if (t[0] === "B") incSts += 4; });
+    const txt = parts.map(x => x.P !== undefined
+      ? "knit " + x.P + (x.P === 1 ? " round" : " rounds")
+      : (x.from === x.to ? "work Round " + x.from : "work Rounds " + x.from + "–" + x.to)).join(", then ");
+    blocks.push({ txt, rounds: seg.length, incRounds: seg.filter(t => t !== "P").length, incSts, full: seg.length === L });
+  }
+  // Checkpoint after the whole block nearest the middle of the arch rounds.
+  let chkAfter = -1;
+  if (checkpoint && blocks.length >= 3) {
+    let bestD = 1e9;
+    for (let b = 0; b < blocks.length - 1; b++) {
+      if (!blocks[b].full) continue;
+      const d = Math.abs((b + 1) * L - used / 2);
+      if (d < bestD) { bestD = d; chkAfter = b; }
+    }
+  }
+  const steps = [];
+  if (spare_top > 0) steps.push("Knit " + spare_top + (spare_top === 1 ? " round." : " rounds."));
+  let chkInfo = null, roundsSoFar = spare_top, incR = 0, sts = Y2_total;
+  for (let b = 0; b < blocks.length;) {
+    let e = b;
+    while (e + 1 < blocks.length && blocks[e + 1].txt === blocks[b].txt &&
+           !(chkAfter >= b && chkAfter <= e)) e++;
+    const times = e - b + 1, t = capFirst(blocks[b].txt) + ".";
+    const rounds = blocks[b].rounds * times;
+    steps.push(times === 1 ? t + " <em>(" + rounds + (rounds === 1 ? " round" : " rounds") + ")</em>"
+      : "<strong>" + t + "</strong> Work this a total of <strong>" + times + "</strong> times. <em>(" + rounds + " rounds)</em>");
+    for (let q = b; q <= e; q++) { roundsSoFar += blocks[q].rounds; incR += blocks[q].incRounds; sts += blocks[q].incSts; }
+    if (chkAfter >= b && chkAfter <= e) {
+      chkInfo = { inc_rounds: incR, sts_total: sts, plain_band: p, rounds_from_arches: roundsSoFar };
+      steps.push("@@CHECKPOINT@@");
+    }
+    b = e + 1;
+  }
+  if (spare_bottom > 0) steps.push("Knit " + spare_bottom + (spare_bottom === 1 ? " round." : " rounds."));
+  const intro = '<p>The raglan lines are shaped with arches: <strong>' + k + '</strong> increase rounds, ' +
+    (p > 0 ? 'then <strong>' + p + '</strong> plain rounds' : 'with no plain rounds between arches') +
+    '. In each increase round the increases sit one stitch further from the raglan stitches; ' +
+    'each new arch starts again right next to the marker.</p>';
+  const defs = '<p>These rounds are defined here and referred to in the steps below.</p>' + "\n" +
+    defA.join("\n") + (needB ? "\n" + '<p>Once the sleeves are wide enough, only the body is increased:</p>' + "\n" + defB.join("\n") : "");
+  const box = after ? "\n" + '<div class="stitch-box"><span class="label">After the raglan increases</span>' + after + '</div>' : "";
+  return { chkInfo, render: (chkHtml) => intro + "\n" + defs + "\n" +
+    steps.map(x => x === "@@CHECKPOINT@@" ? (chkHtml || "") : '<p class="step">' + x + '</p>').join("\n") + box };
+}
+
 function compoundRaglanBlocks(R, S, resuming) {
   if (!Number.isInteger(R) || !Number.isInteger(S) || R < 0 || S < 0) return null;
   // No surplus: single fast block, constant every-2nd-round (scenario B).
@@ -1934,6 +2071,36 @@ export default {
       && arch.sleeve_blocks * arch.k + arch.sleeve_rem === A2_pairs
       && arch.spare_top + arch.used + arch.spare_bottom === available_rows);
 
+    // Pattern text for arches (only when the knitter chose arches).
+    let arch_sr_html = "", arch_rounds_html = "", arch_chk = null;
+    if (arch_active && arch) {
+      arch_sr_html = has_short_rows ? renderArchShortRowsHTML({
+        R: Rag, Phase1, Phase2, sr_turn_first,
+        backArches: arch_sr_back, frontArches: arch_sr_front }) : "";
+      const after =
+        '<strong>' + Y4_rb + '</strong> sts (right back) · ' + Rag + ' raglan sts · <strong>' + Y4_slv +
+        '</strong> sts (right sleeve) · ' + Rag + ' raglan sts · <strong>' + Y4_f + '</strong> sts (front) · ' +
+        Rag + ' raglan sts · <strong>' + Y4_slv + '</strong> sts (left sleeve) · ' + Rag +
+        ' raglan sts · <strong>' + Y4_lb + '</strong> sts (left back)<br/><strong>Total: ' + Y4_total + ' sts</strong>';
+      const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: A2_pairs, Gb: A2_pairs + A3_pairs,
+        spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after });
+      arch_chk = ar.chkInfo;
+      let chkHtml = "";
+      if (arch_chk) {
+        const rfn = sr_rows + arch_chk.rounds_from_arches;
+        chkHtml = renderCheckpointHTML(
+          { inc_rounds: arch_chk.inc_rounds, sts_total: arch_chk.sts_total, plain_band: arch_chk.plain_band },
+          +(arch_chk.sts_total / gs).toFixed(1), +(rfn / gr).toFixed(1), "yulia@knitpage.com",
+          correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
+            upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
+            body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
+            room_to_grow, gauge_sts, gauge_rows }))
+          .replace(/raglan increase rounds/, "increase rounds")
+          .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
+      }
+      arch_rounds_html = ar.render(chkHtml);
+    }
+
     const any_error = !Y1_closure || !Y2_closure || !Y3_closure || !Y4_closure
                     || !B1_body_check || !raglan_pairs_integer
                     || !bop_rounds_integer || !dec_rounds_integer
@@ -2168,6 +2335,9 @@ export default {
       arch_sr_back:       arch_sr_back.join("+"),
       arch_sr_front:      arch_sr_front.join("+"),
       arch_max_step,
+      arch_sr_html,
+      arch_rounds_html,
+      arch_chk_inc_rounds: arch_chk ? arch_chk.inc_rounds : 0,
       checks: {
         Y1_closure,
         Y2_closure,
