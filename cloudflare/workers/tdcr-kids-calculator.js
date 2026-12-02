@@ -131,41 +131,80 @@ function archIncWS(st, R, nextWord) {
     : "purl to " + st + (st === 1 ? " st" : " sts") + " before " + m + ", M1Lp, p" + st + ", SM, p" + R + ", SM, p" + st + ", M1Rp";
 }
 const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-// Short rows with arches. Same rows, turns and increased lines as the plain
-// short rows (template rows 1-8 + repeats); only the increase position changes.
+// Short rows with arches (rule agreed 2 Dec 2026, Sofia-style): same rows and
+// turns as the plain short rows, but each raglan line is increased on EVERY
+// row that passes it (RS and WS, out and back) until it has its arch:
+// back lines sr/2 increases, front lines (sr-4)/2 — the same totals as the
+// plain short rows. Right back: rows 1..; left back: from row 2; right front:
+// from the first Phase-2 row; left front: one row later. Then plain.
 function renderArchShortRowsHTML(o) {
-  const { R, Phase1, Phase2, sr_turn_first, backArches, frontArches } = o;
+  const { R, Phase1, Phase2, sr_turn_first, backArches, frontArches, backSteps, frontSteps } = o;
   const counters = { rb: 0, lb: 0, rf: 0, lf: 0 };
+  const limit = { rb: backSteps, lb: backSteps, rf: frontSteps, lf: frontSteps };
+  // Returns the step for this pass, or -1 when the line is done (plain pass).
   const stepOf = (line) => {
+    if (counters[line] >= limit[line]) return -1;
     const arches = (line === "rb" || line === "lb") ? backArches : frontArches;
     let i = counters[line]++;
     for (const a of arches) { if (i < a) return i; i -= a; }
     return 0;
   };
+  const sts1 = (n) => n + (n === 1 ? " st" : " sts");
+  // One pass over a line: "knit to …, M1L, …, M1R" or null when plain.
+  const pass = (rs, line) => {
+    const st = stepOf(line);
+    if (st < 0) return null;
+    const k = rs ? "k" : "p", L = rs ? "M1L" : "M1Lp", Rr = rs ? "M1R" : "M1Rp";
+    const to = rs ? "knit to " : "purl to ";
+    return st === 0
+      ? to + "marker, " + L + ", SM, " + k + R + ", SM, " + Rr
+      : to + sts1(st) + " before marker, " + L + ", " + k + st + ", SM, " + k + R + ", SM, " + k + st + ", " + Rr;
+  };
   const rows = [];
   let n = 0;
-  const row = (rs, body, inc) => {
+  const totalRows = Phase1 + Phase2;
+  for (let r = 1; r <= totalRows; r++) {
+    const rs = r % 2 === 1;
+    const inPhase2 = r > Phase1;
+    // Which lines are reached: fronts only once the turns have passed them.
+    const rfReached = r >= Phase1 + 1;            // right front: first on the first Phase-2 RS row
+    const lfReached = r >= Phase1 + 2;            // left front: first on the first Phase-2 WS row
+    const parts = []; let inc = 0;
+    const add = (txt) => { if (txt) { parts.push(txt); inc += 2; } };
+    // Segment list in knitting order. RS: (left front back in), left back,
+    // BOR, right back, (right front out). WS: mirror.
+    const toBOR = rs ? "knit to BOR marker" : "purl to BOR marker";
+    const pre = [], post = [];
+    if (rs) {
+      if (r > 1) {
+        if (lfReached && r > Phase1 + 2) pre.push(["lf"]);
+        pre.push(["lb"]);
+      }
+      post.push(["rb"]); if (inPhase2) post.push(["rf"]);
+    } else {
+      if (rfReached && r > Phase1 + 1) pre.push(["rf"]);
+      pre.push(["rb"]);
+      post.push(["lb"]); if (inPhase2) post.push(["lf"]);
+    }
+    const seg = [];
+    const nxt = (t) => t.replace(/ marker, /, " next marker, ").replace(/^(knit|purl) to marker/, "$1 to next marker");
+    for (const [ln] of pre) { const t = pass(rs, ln); if (t) { seg.push(nxt(t)); inc += 2; } }
+    if (r > 1) seg.push(toBOR);
+    for (const [ln] of post) {
+      const t = pass(rs, ln);
+      if (t) { seg.push(r === 1 ? t : nxt(t)); inc += 2; }
+      else seg.push((rs ? "knit" : "purl") + " to next marker, SM, " + (rs ? "k" : "p") + R + ", SM");
+    }
+    // Turn.
+    let tail;
+    if (!inPhase2) { const pr = Math.floor((r - 1) / 2); tail = (rs ? "knit" : "purl") + " to " + sts1(sr_turn_first - 2 * pr) + " before next marker, turn."; }
+    else if (r <= Phase1 + 2) tail = (rs ? "k2" : "p2") + ", turn.";
+    else tail = (rs ? "knit" : "purl") + " to 2 sts past last turn, turn.";
+    let body = seg.join(", ") + ", " + tail;
+    body = body.charAt(0).toUpperCase() + body.slice(1);
     n++;
     rows.push('<div class="instr"><strong>Row ' + n + ' (' + (rs ? "RS" : "WS") + '):</strong> ' +
       body + ' <em>(' + inc + ' sts increased this row)</em></div>');
-  };
-  for (let pr = 0; pr < Phase1 / 2; pr++) {
-    const t = sr_turn_first - 2 * pr;
-    row(true, (n === 0 ? capFirst(archIncRS(stepOf("rb"), R, false))
-                       : "Knit to BOR marker, " + archIncRS(stepOf("rb"), R, true)) +
-      ", knit to " + t + " sts before next marker, turn.", 2);
-    row(false, "Purl to BOR marker, " + archIncWS(stepOf("lb"), R, true) +
-      ", purl to " + t + " sts before next marker, turn.", 2);
-  }
-  for (let pr = 0; pr < Phase2 / 2; pr++) {
-    const tail = pr === 0 ? "2" : "to 2 sts past last turn";
-    const rsStart = n === 0 ? capFirst(archIncRS(stepOf("rb"), R, false))
-                            : "Knit to BOR marker, " + archIncRS(stepOf("rb"), R, true);
-    row(true, rsStart + ", " + archIncRS(stepOf("rf"), R, true) +
-      (pr === 0 ? ", k2, turn." : ", knit to 2 sts past last turn, turn."), 4);
-    row(false, "Purl to BOR marker, " + archIncWS(stepOf("lb"), R, true) + ", " +
-      archIncWS(stepOf("lf"), R, true) +
-      (pr === 0 ? ", p2, turn." : ", purl to 2 sts past last turn, turn."), 4);
   }
   return '<p>The increases next to the raglan stitches form small arches: each ' +
     'increase sits one stitch further from the raglan stitches than the one before.</p>' +
@@ -2083,7 +2122,8 @@ export default {
     if (arch_active && arch) {
       arch_sr_html = has_short_rows ? renderArchShortRowsHTML({
         R: Rag, Phase1, Phase2, sr_turn_first,
-        backArches: arch_sr_back, frontArches: arch_sr_front }) : "";
+        backArches: arch_sr_back, frontArches: arch_sr_front,
+        backSteps: arch_sr_back_steps, frontSteps: arch_sr_front_steps }) : "";
       const after =
         '<strong>' + Y4_rb + '</strong> sts (right back) · ' + Rag + ' raglan sts · <strong>' + Y4_slv +
         '</strong> sts (right sleeve) · ' + Rag + ' raglan sts · <strong>' + Y4_f + '</strong> sts (front) · ' +
