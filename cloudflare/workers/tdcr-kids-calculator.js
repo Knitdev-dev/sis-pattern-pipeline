@@ -117,7 +117,7 @@ function shortRowArches(s) {
 
 // ── Arches: pattern text (step 3, 2 Dec 2026) ──
 // Increase at step st (sts away from the raglan sts), arches lean: M1L before
-// the raglan sts, M1R after (WS: M1Lp before, M1Rp after — same order).
+// the raglan sts, M1R after (WS: M1Rp before, M1Lp after, so each M1Lp sits above an M1L).
 function archIncRS(st, R, nextWord) {
   const m = nextWord ? "next marker" : "marker";
   return st === 0
@@ -127,8 +127,8 @@ function archIncRS(st, R, nextWord) {
 function archIncWS(st, R, nextWord) {
   const m = nextWord ? "next marker" : "marker";
   return st === 0
-    ? "purl to " + m + ", M1Lp, SM, p" + R + ", SM, M1Rp"
-    : "purl to " + st + (st === 1 ? " st" : " sts") + " before " + m + ", M1Lp, p" + st + ", SM, p" + R + ", SM, p" + st + ", M1Rp";
+    ? "purl to " + m + ", M1Rp, SM, p" + R + ", SM, M1Lp"
+    : "purl to " + st + (st === 1 ? " st" : " sts") + " before " + m + ", M1Rp, p" + st + ", SM, p" + R + ", SM, p" + st + ", M1Lp";
 }
 const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // Short rows with arches (rule agreed 2 Dec 2026, Sofia-style): same rows and
@@ -154,7 +154,11 @@ function renderArchShortRowsHTML(o) {
   const pass = (rs, line) => {
     const st = stepOf(line);
     if (st < 0) return null;
-    const k = rs ? "k" : "p", L = rs ? "M1L" : "M1Lp", Rr = rs ? "M1R" : "M1Rp";
+    // WS is worked in the opposite direction: the stitch before the marker on a
+    // WS row sits on the side that has M1R on RS rows, so WS gets M1Rp first
+    // and M1Lp after — each M1Lp lands right above an M1L (Sofia: same edge =
+    // M1R on RS, M1Rp on WS). Corrected 3 Dec 2026.
+    const k = rs ? "k" : "p", L = rs ? "M1L" : "M1Rp", Rr = rs ? "M1R" : "M1Lp";
     const to = rs ? "knit to " : "purl to ";
     return st === 0
       ? to + "marker, " + L + ", SM, " + k + R + ", SM, " + Rr
