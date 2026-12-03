@@ -192,7 +192,13 @@ function renderArchShortRowsHTML(o) {
     }
     const seg = [];
     const nxt = (t) => t.replace(/ marker, /, " next marker, ").replace(/^(knit|purl) to marker/, "$1 to next marker");
-    for (const [ln] of pre) { const t = pass(rs, ln); if (t) { seg.push(nxt(t)); inc += 2; } }
+    // Plain passes are written out too (agreed 3 Dec 2026), so the knitter
+    // sees every raglan line she crosses: "purl to next marker, SM, p3, SM".
+    for (const [ln] of pre) {
+      const t = pass(rs, ln);
+      if (t) { seg.push(nxt(t)); inc += 2; }
+      else seg.push((rs ? "knit" : "purl") + " to next marker, SM, " + (rs ? "k" : "p") + R + ", SM");
+    }
     if (r > 1) seg.push(toBOR);
     for (const [ln] of post) {
       const t = pass(rs, ln);
