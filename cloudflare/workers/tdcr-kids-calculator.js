@@ -72,11 +72,12 @@
 // the smaller half). Steady rate (agreed 2 Dec 2026).
 const ARCH_K_MIN = 3, ARCH_K_MAX = 6, ARCH_P_MAX = 20, ARCH_P_MAX_OUTLIER = 40;
 function archPos(j, k, p) { return Math.floor((j - 1) / k) * (k + p) + ((j - 1) % k) + 1; }
-function solveArches(Gs, Gb, avail) {
+function solveArches(Gs, Gb, avail, kMax) {
+  const KMAX = Math.max(ARCH_K_MIN, Math.min(ARCH_K_MAX, kMax || ARCH_K_MAX));
   if (!(Gb > 0) || !(avail > 0)) return null;
   const search = (pMax) => {
     let best = null;
-    for (let k = ARCH_K_MIN; k <= ARCH_K_MAX; k++) {
+    for (let k = ARCH_K_MIN; k <= KMAX; k++) {
       for (let p = 0; p <= pMax; p++) {
         const used = archPos(Gb, k, p);
         if (used > avail) break;               // used grows with p
@@ -1214,7 +1215,12 @@ export default {
     // this the band can't lie flat and climbs up the neck. One increase round
     // after the neckband takes the cast-on up to that count; the rib stretches
     // enough to bridge the two edges (CO x 1.3 stretch > outer edge).
-    const yoke_start_cm = neck_cm + 2 * Math.PI * NECKBAND_DEPTH_CM;
+    // ABANDONED 7 Dec 2026 (Yulia; test knit: neck far too wide; standard
+    // top-down patterns go straight from the neckband into the yoke): no
+    // flare. The yoke starts with the cast-on count; only a ±2 parity
+    // adjustment (below) may add 2 sts in the round after the neckband.
+    const NECK_FLARE = false;
+    const yoke_start_cm = NECK_FLARE ? neck_cm + 2 * Math.PI * NECKBAND_DEPTH_CM : 0;
     // let: STEP 5 may move it by 2 sts to keep the body on the target chest
     // (see "body parity" there).
     let Y1_sts = Math.max(CO_sts, round(yoke_start_cm * gs / 2) * 2);
@@ -1305,9 +1311,9 @@ export default {
       const y1body = (y1) => y1 - Rag4 - 2 * Y1_slv + _gainB;
       if ((_bodyT - y1body(Y1_sts)) % 4 !== 0) {
         // Pick whichever of ±2 is nearer the geometric flare target.
-        const want = yoke_start_cm * gs;
-        const dn = Y1_sts - 2, up = Y1_sts + 2;
-        Y1_sts = (dn >= CO_sts && Math.abs(dn - want) < Math.abs(up - want)) ? dn : up;
+        // No flare (7 Dec 2026): add 2 sts in the round after the neckband
+        // (never below the cast-on, so never -2).
+        Y1_sts = Y1_sts + 2;
       }
     }
     const neck_inc_sts = Y1_sts - CO_sts;
@@ -2113,7 +2119,9 @@ export default {
     // Gains per side of a raglan line after the short rows: sleeve = raglan
     // rounds, body = raglan + body-only rounds. Rounds available = yoke rounds
     // after the short rows.
-    const arch = solveArches(A2_pairs, A2_pairs + A3_pairs, available_rows);
+    // Widest step k-1 on both sides of a sleeve must fit: 2(k-1)+2 <= sleeve sts
+    // after the short rows (7 Dec 2026: narrow sleeves at chunky gauges).
+    const arch = solveArches(A2_pairs, A2_pairs + A3_pairs, available_rows, Math.floor((Y2_slv - 2) / 2) + 1);
     const arch_sr_back_steps  = Y2_rb - Y1_rb;            // per side of each back line
     const arch_sr_front_steps = (Y2_f - Y1_f) / 2;        // per side of each front line
     const arch_sr_back  = shortRowArches(arch_sr_back_steps);
