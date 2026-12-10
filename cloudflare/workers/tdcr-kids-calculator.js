@@ -212,7 +212,7 @@ function renderArchShortRowsHTML(o) {
     else if (r <= Phase1 + 2) tail = (rs ? "k2" : "p2") + ", turn.";
     else tail = (rs ? "knit" : "purl") + " to 2 sts past last turn, turn.";
     // Review #7 (8 Dec 2026): remind at every row that can pass an earlier turn.
-    if (r >= 3) tail = tail.replace(/, turn\.$/, " (work any double stitch you reach as one stitch), turn.").replace(/^(k2|p2), turn\.$/, "$1 (work any double stitch you reach as one stitch), turn.");
+    if (r >= 3) tail = tail.replace(/, turn\.$/, " (working the double stitch from the previous short row as one stitch), turn.").replace(/^(k2|p2), turn\.$/, "$1 (working the double stitch from the previous short row as one stitch), turn.");
     let body = seg.join(", ") + ", " + tail;
     body = body.charAt(0).toUpperCase() + body.slice(1);
     n++;
@@ -222,7 +222,7 @@ function renderArchShortRowsHTML(o) {
   return '<p>In these short rows the raglan increases form arches: each time you work an increase on a raglan line, ' +
     'place it one stitch further away from the raglan stitches than the last one. Once a line has its full arch, ' +
     'work past it without increasing.</p>' +
-    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker, working any double stitch you reach as one stitch. On the next round, work the remaining double stitches as one stitch too.</p>';
+    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker, working each double stitch from the short rows as one stitch. On the next round, work the remaining double stitches the same way.</p>';
 }
 // Rounds with arches: defines Rounds A1..Ak (all 4 raglan lines) and, if the
 // body goes on after the sleeves, Rounds B1..Bk (body side only); then the
@@ -1312,16 +1312,15 @@ export default {
     // target: whichever of ±2 is nearer the flare target, never below the cast-on.
     {
       const y1body = (y1) => y1 - Rag4 - 2 * Y1_slv + _gainB;
-      if ((_bodyT - y1body(Y1_sts)) % 4 !== 0) {
-        // Pick whichever of ±2 is nearer the geometric flare target.
-        // No flare (7 Dec 2026): add 2 sts in the round after the neckband
-        // (never below the cast-on, so never -2).
-        Y1_sts = Y1_sts + 2;
-      }
+      // 10 Dec 2026 (Yulia): no increases in the round after the neckband.
+      // The yoke starts at the cast-on count; a parity gap is left to the
+      // engine's adult rule (chest rounded UP 2 sts, about 1 cm).
+      void y1body;
     }
     const neck_inc_sts = Y1_sts - CO_sts;
     const neck_inc_every = neck_inc_sts > 0 ? Math.floor(CO_sts / neck_inc_sts) : 0;
-    const neck_inc_text = neck_inc_sts > 0
+    const neck_inc_text = (Y1_sts !== CO_sts) ? "ERROR: neckband round must have no increases" : 'Knit 1 round.';
+    const _unused_neck_text = neck_inc_sts > 0
       ? 'Knit 1 round, increasing <strong>' + neck_inc_sts + '</strong> sts evenly spaced '
         + '(M1L about every ' + neck_inc_every + ' sts). <em>(' + Y1_sts + ' sts)</em>'
       : 'Knit 1 round plain.';
