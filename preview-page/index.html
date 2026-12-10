@@ -232,7 +232,7 @@
     <!-- Loading state -->
     <section id="state-loading" class="state-loading">
       <div class="spinner" aria-hidden="true"></div>
-      <p>Preparing your preview…</p>
+      <p id="loading-text">Preparing your preview…</p>
     </section>
 
     <!-- Ready state -->
@@ -309,7 +309,10 @@
       IMAGE_EXT: "webp", // changed from png in v1 — compressed library
       // Race-condition retry: page may load before tally-receiver has
       // finished its KV write. We retry /api/preview on 404 a few times.
-      RETRY_DELAYS_MS: [500, 1500, 3000],
+      // 7 Dec 2026: was [500, 1500, 3000] (~5 s). A brand-new order can take
+      // longer to appear in Cloudflare KV, and an early miss can be cached for
+      // up to ~60 s, so keep trying for ~65 s before showing "not found".
+      RETRY_DELAYS_MS: [500, 1500, 3000, 5000, 8000, 10000, 12000, 12000, 12000],
     };
 
     // Set once the preview has loaded (kids orders → kids form).
@@ -354,6 +357,10 @@
       let lastStatus = 0;
       for (let i = 0; i < delays.length; i++) {
         if (delays[i] > 0) await sleep(delays[i]);
+        if (i === 3) {
+          const lt = document.getElementById("loading-text");
+          if (lt) lt.textContent = "Still preparing your preview… this can take up to a minute.";
+        }
         try {
           const resp = await fetch(url, { method: "GET" });
           lastStatus = resp.status;
