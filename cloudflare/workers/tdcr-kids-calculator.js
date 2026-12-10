@@ -211,15 +211,18 @@ function renderArchShortRowsHTML(o) {
     if (!inPhase2) { const pr = Math.floor((r - 1) / 2); tail = (rs ? "knit" : "purl") + " to " + sts1(sr_turn_first - 2 * pr) + " before next marker, turn."; }
     else if (r <= Phase1 + 2) tail = (rs ? "k2" : "p2") + ", turn.";
     else tail = (rs ? "knit" : "purl") + " to 2 sts past last turn, turn.";
+    // Review #7 (8 Dec 2026): remind at every row that can pass an earlier turn.
+    if (r >= 3) tail = tail.replace(/, turn\.$/, " (work any double stitch you reach as one stitch), turn.").replace(/^(k2|p2), turn\.$/, "$1 (work any double stitch you reach as one stitch), turn.");
     let body = seg.join(", ") + ", " + tail;
     body = body.charAt(0).toUpperCase() + body.slice(1);
     n++;
     rows.push('<div class="instr"><strong>Row ' + n + ' (' + (rs ? "RS" : "WS") + '):</strong> ' +
-      body + ' <em>(' + inc + ' sts increased this row)</em></div>');
+      body + (inc > 0 ? ' <em>(' + inc + ' sts increased this row)</em>' : '') + '</div>');
   }
-  return '<p>The increases next to the raglan stitches form small arches: each ' +
-    'increase sits one stitch further from the raglan stitches than the one before.</p>' +
-    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker.</p>';
+  return '<p>In these short rows the raglan increases form arches: each time you work an increase on a raglan line, ' +
+    'place it one stitch further away from the raglan stitches than the last one. Once a line has its full arch, ' +
+    'work past it without increasing.</p>' +
+    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker, working any double stitch you reach as one stitch. On the next round, work the remaining double stitches as one stitch too.</p>';
 }
 // Rounds with arches: defines Rounds A1..Ak (all 4 raglan lines) and, if the
 // body goes on after the sleeves, Rounds B1..Bk (body side only); then the
