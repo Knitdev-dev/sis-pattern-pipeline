@@ -219,10 +219,8 @@ function renderArchShortRowsHTML(o) {
     rows.push('<div class="instr"><strong>Row ' + n + ' (' + (rs ? "RS" : "WS") + '):</strong> ' +
       body + (inc > 0 ? ' <em>(' + inc + ' sts increased this row)</em>' : '') + '</div>');
   }
-  return '<p>In these short rows the raglan increases form arches: each time you work an increase on a raglan line, ' +
-    'place it one stitch further away from the raglan stitches than the last one. Once a line has its full arch, ' +
-    'work past it without increasing.</p>' +
-    "\n" + rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker, working each double stitch from the short rows as one stitch. On the next round, work the remaining double stitches the same way.</p>';
+  // Intro removed 11 Dec 2026: arches are explained in the Abbreviations.
+  return rows.join("\n") + "\n" + '<p style="margin-top:3mm">Knit to BOR marker, working each double stitch from the short rows as one stitch. On the next round, work the remaining double stitches the same way.</p>';
 }
 // Rounds with arches: defines Rounds A1..Ak (all 4 raglan lines) and, if the
 // body goes on after the sleeves, Rounds B1..Bk (body side only); then the
