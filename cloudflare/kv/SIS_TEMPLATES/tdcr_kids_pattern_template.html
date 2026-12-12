@@ -507,6 +507,9 @@ window.PagedConfig = {
 <tr><td>M1Rp</td><td>Make 1 Right purl (used in place of M1R on purl/WS rows) — <a href="https://www.youtube.com/watch?v=jh6v10RAdQQ" target="_blank">tutorial</a></td></tr>
 <tr><td>ssk</td><td>Slip, slip, knit (left-leaning decrease) — <a href="https://knittinghelp.com/videos/decreases" target="_blank">tutorial</a></td></tr>
 <tr><td>k2tog</td><td>Knit two together (right-leaning decrease) — <a href="https://knittinghelp.com/videos/decreases" target="_blank">tutorial</a></td></tr>
+<!--TDCR_IF arch_active=1-->
+<tr><td>Arches increases</td><td>The raglan increases are worked in the shape of arches. Increases are worked on several consecutive rounds (during the short rows, several consecutive rows, both RS and WS), starting the increases from the raglan line, and each next increase is placed one stitch further away from the raglan line than the one before; then a few plain rounds are worked, and the next arch starts again right next to the raglan line.<br/>In the round and on RS rows: M1L before the raglan line, M1R after it.<br/>On WS rows: M1Rp before the raglan line, M1Lp after it (in the order you work them), so each M1Lp sits directly above an M1L.<br/>The specific instructions for each round/row are also given below.</td></tr>
+<!--TDCR_END-->
 </table>
 
 
@@ -526,7 +529,7 @@ window.PagedConfig = {
 <div class="instr"><strong>Rounds [collar_second_start]–[collar_total_rounds]:</strong> half-twisted rib (k1 tbl, p1).</div>
 <figure class="photo right" style="width:45mm"><div class="photo-placeholder" style="border:1px dashed #b9a98f;background:oklch(0.968 0.012 85);min-height:35mm;display:flex;align-items:center;justify-content:center;text-align:center;font-style:italic;color:#8a7a62;padding:3mm">Photo to come (kids sample): The collar rib before folding.</div><figcaption>The collar rib before folding.</figcaption></figure>
 <p style="margin-top:3mm"><strong>Next round:</strong> Fold the neckband so the cast-on edge sits behind the live sts. Knit each live st together with its corresponding st from the cast-on edge to close the fold (see the link below).</p>
-<p><strong>Next round:</strong> [neck_inc_text] This lets the neckband lie flat around the base of the neck.</p>
+<p><strong>Next round:</strong> [neck_inc_text]</p>
 <div class="stitch-note">Stitch Library — Folded neckband technique: <a href="https://www.instagram.com/reels/DRfndCpkqxH/" target="_blank">tutorial</a>.</div>
 <h2 class="subsection">Yoke</h2>
 <figure class="photo right" style="width:45mm"><div class="photo-placeholder" style="border:1px dashed #b9a98f;background:oklch(0.968 0.012 85);min-height:35mm;display:flex;align-items:center;justify-content:center;text-align:center;font-style:italic;color:#8a7a62;padding:3mm">Photo to come (kids sample): The yoke after the short rows, with the raglan markers in place.</div><figcaption>The yoke after the short rows, with the raglan markers in place.</figcaption></figure>
@@ -552,8 +555,8 @@ window.PagedConfig = {
 <!--TDCR_IF has_phase1=1-->
 <div class="instr"><strong>Row 1 (RS):</strong> Knit to marker, M1R, SM, k[raglan_sts], SM, M1L, knit to [sr_turn_first] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
 <div class="instr"><strong>Row 2 (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to [sr_turn_first] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
-<div class="instr"><strong>Row 3 (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to [sr_turn_2] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
-<div class="instr"><strong>Row 4 (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to [sr_turn_2] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
+<div class="instr"><strong>Row 3 (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to [sr_turn_2] sts before next marker (working the double stitch from the previous short row as one stitch), turn. <em>(2 sts increased this row)</em></div>
+<div class="instr"><strong>Row 4 (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to [sr_turn_2] sts before next marker (working the double stitch from the previous short row as one stitch), turn. <em>(2 sts increased this row)</em></div>
 <!--TDCR_IF Phase1_extra_pairs>0-->
 <!--
   One extra single-point shaping row pair, used when Phase1 (gauge-scaled)
@@ -562,19 +565,19 @@ window.PagedConfig = {
   conditional only renders ONE extra pair; gauges dense enough to need
   Phase1_extra_pairs>1 still require manual pattern review (flag in QA).
 -->
-<div class="instr"><strong>Row [extra_row_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to [sr_turn_3] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
-<div class="instr"><strong>Row [extra_row_n_plus1] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to [sr_turn_3] sts before next marker, turn. <em>(2 sts increased this row)</em></div>
+<div class="instr"><strong>Row [extra_row_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to [sr_turn_3] sts before next marker (working the double stitch from the previous short row as one stitch), turn. <em>(2 sts increased this row)</em></div>
+<div class="instr"><strong>Row [extra_row_n_plus1] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to [sr_turn_3] sts before next marker (working the double stitch from the previous short row as one stitch), turn. <em>(2 sts increased this row)</em></div>
 <!--TDCR_END-->
 <!--TDCR_END-->
-<div class="instr"><strong>Row [Row5_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, k2, turn. <em>(4 sts increased this row)</em></div>
-<div class="instr"><strong>Row [Row6_n] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, p2, turn. <em>(4 sts increased this row)</em></div>
-<div class="instr"><strong>Row [Row7_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to 2 sts past last turn, turn. <em>(4 sts increased this row)</em></div>
-<div class="instr"><strong>Row [Row8_n] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to 2 sts past last turn, turn. <em>(4 sts increased this row)</em></div>
+<div class="instr"><strong>Row [Row5_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, k2 (working the double stitch from the previous short row as one stitch), turn. <em>(4 sts increased this row)</em></div>
+<div class="instr"><strong>Row [Row6_n] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, p2 (working the double stitch from the previous short row as one stitch), turn. <em>(4 sts increased this row)</em></div>
+<div class="instr"><strong>Row [Row7_n] (RS):</strong> Knit to BOR marker, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to next marker, M1R, SM, k[raglan_sts], SM, M1L, knit to 2 sts past last turn (working the double stitch from the previous short row as one stitch), turn. <em>(4 sts increased this row)</em></div>
+<div class="instr"><strong>Row [Row8_n] (WS):</strong> Purl to BOR marker, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to next marker, M1Rp, SM, p[raglan_sts], SM, M1Lp, purl to 2 sts past last turn (working the double stitch from the previous short row as one stitch), turn. <em>(4 sts increased this row)</em></div>
 <!--TDCR_IF SR_extra>0-->
-<p style="margin-top:3mm">Repeat Rows [Row7_n]–[Row8_n] until you have worked them a total of <strong>[sr_pair_total]</strong> times. Knit to BOR marker.</p>
+<p style="margin-top:3mm">Repeat Rows [Row7_n]–[Row8_n] until you have worked them a total of <strong>[sr_pair_total]</strong> times. Knit to BOR marker, working each double stitch from the short rows as one stitch. On the next round, work the remaining double stitches the same way.</p>
 <!--TDCR_END-->
 <!--TDCR_IF SR_extra=0-->
-<p style="margin-top:3mm">Knit to BOR marker.</p>
+<p style="margin-top:3mm">Knit to BOR marker, working each double stitch from the short rows as one stitch. On the next round, work the remaining double stitches the same way.</p>
 <!--TDCR_END-->
 <!--TDCR_END-->
 <!--TDCR_IF arch_active=1-->
