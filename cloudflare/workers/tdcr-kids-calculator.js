@@ -1970,9 +1970,11 @@ export default {
             } else {
               remainder = '<p class="step">Knit ' + resume_out.rounds_remaining + ' rounds.</p>';
             }
-            resume_schedule_html = prefix
-              + (prefix ? "\n" + '<hr class="divider"/>' : "")
-              + "\n" + box + "\n" + remainder
+            // 13 Dec 2026 (Yulia): the arches already worked stay under the
+            // original heading; the "Revised" heading comes after them, then the
+            // box and the new plan. Template order: [arch_rounds_html] →
+            // [resume_html] (box) → "Revised Raglan Increases" → [resume_schedule_html].
+            resume_schedule_html = remainder
               + "\n" + '<p>Yoke is complete.</p>'
               + "\n" + '<div class="stitch-box"><span class="label">Yoke complete</span>'
               + '<strong>' + resume_out.fin_rb + '</strong> sts (right back) · ' + Rag + ' raglan sts · <strong>'
@@ -1981,8 +1983,8 @@ export default {
               + resume_out.fin_slv + '</strong> sts (left sleeve) · ' + Rag + ' raglan sts · <strong>'
               + resume_out.fin_lb + '</strong> sts (left back)<br/><strong>Total: '
               + resume_out.fin_total + ' sts</strong></div>';
-            resume_html = "";
-            arch_rounds_html = "";   // the whole arches yoke is in resume_schedule_html
+            resume_html = box;
+            arch_rounds_html = prefix;   // only the arches already worked
           } else {
             resume_review_required = 1;
             resume_reason = resume_out.reason;
