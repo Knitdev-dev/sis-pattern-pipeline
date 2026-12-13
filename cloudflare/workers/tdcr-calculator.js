@@ -921,7 +921,8 @@ function correctionFormUrl(o) {
     ["ease", o.ease_preference], ["length_pref", o.length_preference],
     ["sleeve_len", o.sleeve_length_cm],
     ["construction", "Knitted in one piece, from the top down (seamless)"],
-  ].map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
+  ].concat(o.exp ? [["exp_rounds", o.exp.rounds], ["exp_sts", o.exp.sts], ["exp_inc", o.exp.inc]] : [])
+  .map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
   return CORRECTION_FORM + "?" + q.join("&");
 }
 
@@ -943,6 +944,13 @@ function renderCheckpointHTML(chk, circ_cm, depth_cm, contact, formUrl) {
     "\n" + '<span class="fig">Depth at centre back, from below the neckband to the needle: ' +
     '<strong>' + depth_cm + ' cm</strong></span>' +
     "\n" + '</div>' +
+    // Review #17 (13 Dec 2026): the 3 numbers the correction form asks for.
+    (chk.rounds_from_neck ? "\n" + '<div class="checkpoint-figures">' +
+    "\n" + '<span class="label">Your position (the form asks for these)</span>' +
+    "\n" + '<span class="fig">Rounds worked from below the neckband (including short rows): <strong>' + chk.rounds_from_neck + '</strong></span>' +
+    "\n" + '<span class="fig">Stitches on the needle: <strong>' + chk.sts_total + '</strong></span>' +
+    "\n" + '<span class="fig">Raglan increase rounds worked: <strong>' + chk.inc_rounds + '</strong></span>' +
+    "\n" + '</div>' : '') +
     "\n" + '<p>Measure your work after blocking; check the cable is long enough that no ' +
     'stitches slip off or use two cables and try to measure the circumference at the ' +
     'stitches\' natural distribution. Measure the circumference just above the needle. ' +
@@ -953,7 +961,7 @@ function renderCheckpointHTML(chk, circ_cm, depth_cm, contact, formUrl) {
     'we suggest you carry on.</p>' +
     "\n" + '<p>If the measurements are off by more than 5% on either, enter both ' +
     'measurements, your stitch count, and the number of raglan increase rounds worked in ' +
-    '<a href="' + formUrl + '">this short form</a> (your order details are already filled in), ' +
+    '<a href="' + formUrl + '">this short form</a> (your order details and the numbers above are already filled in), ' +
     'or email them to <a href="mailto:' + contact + '">' + contact + '</a>. ' +
     'We\'ll send a revised pattern that picks up from where you are, and will provide for a ' +
     'transition from the original pattern. If the difference is too large or there is no ' +
@@ -1689,7 +1697,8 @@ export default {
     const checkpoint_html = renderCheckpointHTML(
       chk, chk_circ_cm, chk_depth_cm, SUPPORT_CONTACT,
       correctionFormUrl({ bust_cm, gauge_sts, gauge_rows, ease_preference,
-                          length_preference, sleeve_length_cm })
+                          length_preference, sleeve_length_cm,
+                          exp: chk ? { rounds: chk_rounds_from_neck, sts: chk_sts_total, inc: chk_inc_rounds } : null })
     );
     // 2026-11-16: place the box INSIDE the raglan section, where the knitter
     // stops (A/B: re-render the section with the box; C: template splits the
