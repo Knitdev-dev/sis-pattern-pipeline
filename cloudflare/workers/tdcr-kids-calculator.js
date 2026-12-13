@@ -738,6 +738,63 @@ function solveResumeSchedule(cur, rounds_worked, gs_e, gr_e, t) {
   };
 }
 
+// solveArchResume (13 Dec 2026): mid-yoke correction for an ARCHES order.
+// The checkpoint sits at the end of a whole arch (after its plain rounds), so
+// the remaining yoke is a fresh arches plan: same targets as the classic
+// resume (effective gauge from the garment), then solveArches on the remaining
+// increases and rounds. Arch size may change (Yulia 13 Dec); ALL spare rounds
+// go after the last arch (Yulia 13 Dec).
+function solveArchResume(cur, rounds_worked, gs_e, gr_e, t, kMax) {
+  const T = solveTargets(t.upper_arm_cm, t.C_cm, t.target_armhole_cm,
+                         t.ua_fraction, gs_e, gr_e);
+  const UA_base = T.UA_base;
+  const slv_raw = T.upper_arm_sts - UA_base;
+  const slv_target = (slv_raw - cur.slv) % 2 === 0 ? slv_raw : slv_raw + 1;
+  const Gs = (slv_target - cur.slv) / 2;
+  if (Gs < 0) return { ok: false, reason: "sleeve_already_too_wide",
+    detail: "The sleeve is already wider than the target at the measured gauge ("
+      + cur.slv + " sts vs " + slv_target + "). The yoke would need reknitting." };
+  const cur_body = cur.rb + cur.lb + cur.f;
+  const gap4 = (T.body_raw - cur_body) % 4;
+  const body_target = gap4 === 0 ? T.body_raw : T.body_raw + (4 - gap4) % 4;
+  const body_sts_needed = body_target - t.Rag4 - UA_base * 2 - cur_body;
+  if (body_sts_needed < 0 || body_sts_needed % 4 !== 0) return { ok: false,
+    reason: body_sts_needed < 0 ? "body_already_too_wide" : "body_parity",
+    detail: "Body stitches still needed: " + body_sts_needed + " — needs review." };
+  const Gb = body_sts_needed / 4;
+  if (Gb < Gs) return { ok: false, reason: "sleeve_grows_too_fast",
+    detail: "The sleeve needs " + Gs + " more increase rounds but the body only " + Gb
+      + ". Arches share one schedule, so no plan fits — needs review." };
+  const avail = T.target_rows - rounds_worked;
+  if (avail <= 0) return { ok: false, reason: "no_rows_left",
+    detail: "At the measured row gauge the yoke has already reached its full depth ("
+      + rounds_worked + " rounds worked, " + T.target_rows + " wanted)." };
+  const arch = Gb > 0 ? solveArches(Gs, Gb, avail, kMax) : null;
+  if (Gb > 0 && !arch) return { ok: false, reason: "arch_no_fit",
+    detail: "No arches plan (k 3–6, p 0–40) fits " + Gb + " body / " + Gs
+      + " sleeve increases in " + avail + " rounds — needs review." };
+  const spare = arch ? arch.spare : avail;
+  const fin_rb = cur.rb + Gb, fin_lb = cur.lb + Gb, fin_f = cur.f + 2 * Gb;
+  const fin_slv = cur.slv + 2 * Gs;
+  const fin_total = fin_rb + fin_lb + fin_f + 2 * fin_slv + t.Rag4;
+  if (fin_total !== cur.total + 8 * Gs + 4 * (Gb - Gs)) return { ok: false,
+    reason: "closure_arch_resume", detail: "Stitch closure failed (" + fin_total + ")." };
+  const B_sts = fin_rb + fin_lb + fin_f + t.Rag4 + UA_base * 2;
+  const SL_sts = fin_slv + UA_base;
+  return {
+    ok: true, scenario: "ARCH", R_rem: Gs, Gb, arch, UA_base,
+    spare_top: 0, spare_bottom: spare,
+    A3_pairs: Gb - Gs, plain_pairs: 0, blocks: null,
+    raglan_paired_inc: Gs, raglan_with_body_inc: 0,
+    body_only_paired_inc: Gb - Gs, body_only_consecutive_inc: 0, body_only_doubled_inc: 0,
+    rounds_remaining: avail, total_rows: rounds_worked + avail,
+    fin_rb, fin_lb, fin_f, fin_slv, fin_total, B_sts, SL_sts,
+    chest_cm: +(B_sts / gs_e).toFixed(1),
+    upper_arm_cm: +(SL_sts / gs_e).toFixed(1),
+    yoke_depth_cm: +((rounds_worked + avail) / gr_e).toFixed(1),
+  };
+}
+
 // renderResumeHTML: the "you are here" header for a resumed pattern. The
 // schedule itself is rendered by renderCompoundRaglanHTML as normal; this block
 // tells the knitter what changed and why, so a revised pattern is not silently
@@ -1805,6 +1862,55 @@ export default {
     // knitted at, and not recomputed. Only the schedule below the current
     // position is re-solved. This is why the resume solver takes cur.* rather
     // than deriving its starting point from Y2.
+    // ── ARCHES (variation) ──────────────────────────────────
+    // Gains per side of a raglan line after the short rows: sleeve = raglan
+    // rounds, body = raglan + body-only rounds. Rounds available = yoke rounds
+    // after the short rows.
+    // Widest step k-1 on both sides of a sleeve must fit: 2(k-1)+2 <= sleeve sts
+    // after the short rows (7 Dec 2026: narrow sleeves at chunky gauges).
+    const arch = solveArches(A2_pairs, A2_pairs + A3_pairs, available_rows, Math.floor((Y2_slv - 2) / 2) + 1);
+    const arch_sr_back_steps  = Y2_rb - Y1_rb;            // per side of each back line
+    const arch_sr_front_steps = (Y2_f - Y1_f) / 2;        // per side of each front line
+    const arch_sr_back  = shortRowArches(arch_sr_back_steps);
+    const arch_sr_front = shortRowArches(arch_sr_front_steps);
+    // Step limit: the widest step (k-1 sts from the raglan sts, both sides)
+    // must fit inside the narrowest panel at the start (sleeve after short rows).
+    const arch_max_step = arch ? Math.max(arch.k, ...arch_sr_back, ...arch_sr_front, 1) - 1 : 0;
+    const arch_step_fits = !arch_active || (arch !== null && 2 * arch_max_step + 2 <= Y2_slv);
+    const arch_closure   = !arch_active || (arch !== null
+      && arch.body_blocks * arch.k + arch.body_rem === A2_pairs + A3_pairs
+      && arch.sleeve_blocks * arch.k + arch.sleeve_rem === A2_pairs
+      && arch.spare_top + arch.used + arch.spare_bottom === available_rows);
+
+    // Pattern text for arches (only when the knitter chose arches).
+    let arch_sr_html = "", arch_rounds_html = "", arch_chk = null, arch_prefix_html = "";
+    if (arch_active && arch) {
+      arch_sr_html = has_short_rows ? renderArchShortRowsHTML({
+        R: Rag, Phase1, Phase2, sr_turn_first,
+        backArches: arch_sr_back, frontArches: arch_sr_front,
+        backSteps: arch_sr_back_steps, frontSteps: arch_sr_front_steps }) : "";
+      const after = "";   // unused (yoke-complete box comes from the template)
+      const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: A2_pairs, Gb: A2_pairs + A3_pairs,
+        spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after: "" });
+      arch_chk = ar.chkInfo;
+      let chkHtml = "";
+      if (arch_chk) {
+        const rfn = sr_rows + arch_chk.rounds_from_arches;
+        chkHtml = renderCheckpointHTML(
+          { inc_rounds: arch_chk.inc_rounds, sts_total: arch_chk.sts_total, plain_band: arch_chk.plain_band },
+          +(arch_chk.sts_total / gs).toFixed(1), +(rfn / gr).toFixed(1), "yulia@knitpage.com",
+          correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
+            upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
+            body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
+            room_to_grow, gauge_sts, gauge_rows, arch_active }))
+          .replace(/raglan increase rounds/, "increase rounds")
+          .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
+      }
+      arch_rounds_html = ar.render(chkHtml);
+      { const cut = ar.render("@@CHK@@"); const i = cut.indexOf("@@CHK@@");
+        arch_prefix_html = i >= 0 ? cut.slice(0, i) : ""; }
+    }
+
     let resume_active = 0, resume_ok = 0, resume_review_required = 0;
     let resume_reason = "", resume_detail = "", resume_html = "";
     let resume_schedule_html = "";
@@ -1830,11 +1936,60 @@ export default {
       const inc_worked = (sts - Y2_total) / 8;
       resume_inc_worked = inc_worked;
       if (arch_active) {
-        // Parked 2 Dec 2026: the resume solver re-plans a classic raglan only.
-        resume_review_required = 1;
-        resume_reason = "arches_manual";
-        resume_detail = "Arches order — mid-yoke correction is handled by hand for now "
-          + "(spec to-do, parked 2 Dec 2026).";
+        // 13 Dec 2026: arches correction (was parked as arches_manual).
+        // Position: each arch increase round before the checkpoint adds 8 sts.
+        const exp_inc = arch_chk ? arch_chk.inc_rounds : -1;
+        if (!Number.isInteger(inc_worked) || inc_worked !== exp_inc) {
+          resume_review_required = 1;
+          resume_reason = "arch_not_at_checkpoint";
+          resume_detail = "A stitch count of " + sts + " means " + inc_worked
+            + " arch increase rounds after the short rows (" + Y2_total + " sts); the "
+            + "checkpoint is after " + exp_inc + ". Needs review.";
+        } else if (resume_in.inc_rounds_worked !== undefined
+                   && resume_in.inc_rounds_worked !== inc_worked) {
+          resume_review_required = 1;
+          resume_reason = "position_disagreement";
+          resume_detail = "The knitter reports " + resume_in.inc_rounds_worked
+            + " increase rounds, but " + sts + " sts implies " + inc_worked + ".";
+        } else {
+          const cur = { rb: Y2_rb + inc_worked, lb: Y2_lb + inc_worked,
+            f: Y2_f + 2 * inc_worked, slv: Y2_slv + 2 * inc_worked, total: sts };
+          resume_out = solveArchResume(cur, rw, gs_e, gr_e, {
+            upper_arm_cm, C_cm, target_armhole_cm, Rag, Rag4,
+            ua_fraction: UA_FRACTION_KIDS }, Math.floor((cur.slv - 2) / 2) + 1);
+          if (resume_out.ok) {
+            resume_ok = 1;
+            const box = renderResumeHTML(resume_out, cur, rw, gs_e, gr_e, gs, gr);
+            const prefix = arch_prefix_html;
+            let remainder = "";
+            if (resume_out.arch) {
+              const rr = renderArchRoundsHTML({ R: Rag, k: resume_out.arch.k, p: resume_out.arch.p,
+                Gs: resume_out.R_rem, Gb: resume_out.Gb, spare_top: 0,
+                spare_bottom: resume_out.spare_bottom, Y2_total: sts, checkpoint: false, after: "" });
+              remainder = rr.render("");
+            } else {
+              remainder = '<p class="step">Knit ' + resume_out.rounds_remaining + ' rounds.</p>';
+            }
+            resume_schedule_html = prefix
+              + (prefix ? "\n" + '<hr class="divider"/>' : "")
+              + "\n" + box + "\n" + remainder
+              + "\n" + '<p>Yoke is complete.</p>'
+              + "\n" + '<div class="stitch-box"><span class="label">Yoke complete</span>'
+              + '<strong>' + resume_out.fin_rb + '</strong> sts (right back) · ' + Rag + ' raglan sts · <strong>'
+              + resume_out.fin_slv + '</strong> sts (right sleeve) · ' + Rag + ' raglan sts · <strong>'
+              + resume_out.fin_f + '</strong> sts (front) · ' + Rag + ' raglan sts · <strong>'
+              + resume_out.fin_slv + '</strong> sts (left sleeve) · ' + Rag + ' raglan sts · <strong>'
+              + resume_out.fin_lb + '</strong> sts (left back)<br/><strong>Total: '
+              + resume_out.fin_total + ' sts</strong></div>';
+            resume_html = "";
+            arch_rounds_html = "";   // the whole arches yoke is in resume_schedule_html
+          } else {
+            resume_review_required = 1;
+            resume_reason = resume_out.reason;
+            resume_detail = resume_out.detail;
+            resume_out = null;
+          }
+        }
       } else if (!Number.isInteger(inc_worked) || inc_worked < 0) {
         resume_review_required = 1;
         resume_reason = "stitch_count_unexpected";
@@ -2115,56 +2270,6 @@ export default {
 
     // ── CHECKS ───────────────────────────────────────────────
     const bop_rounds_integer = Number.isInteger(bop_rounds) && bop_rounds >= 0;
-    // ── ARCHES (variation) ──────────────────────────────────
-    // Gains per side of a raglan line after the short rows: sleeve = raglan
-    // rounds, body = raglan + body-only rounds. Rounds available = yoke rounds
-    // after the short rows.
-    // Widest step k-1 on both sides of a sleeve must fit: 2(k-1)+2 <= sleeve sts
-    // after the short rows (7 Dec 2026: narrow sleeves at chunky gauges).
-    const arch = solveArches(A2_pairs, A2_pairs + A3_pairs, available_rows, Math.floor((Y2_slv - 2) / 2) + 1);
-    const arch_sr_back_steps  = Y2_rb - Y1_rb;            // per side of each back line
-    const arch_sr_front_steps = (Y2_f - Y1_f) / 2;        // per side of each front line
-    const arch_sr_back  = shortRowArches(arch_sr_back_steps);
-    const arch_sr_front = shortRowArches(arch_sr_front_steps);
-    // Step limit: the widest step (k-1 sts from the raglan sts, both sides)
-    // must fit inside the narrowest panel at the start (sleeve after short rows).
-    const arch_max_step = arch ? Math.max(arch.k, ...arch_sr_back, ...arch_sr_front, 1) - 1 : 0;
-    const arch_step_fits = !arch_active || (arch !== null && 2 * arch_max_step + 2 <= Y2_slv);
-    const arch_closure   = !arch_active || (arch !== null
-      && arch.body_blocks * arch.k + arch.body_rem === A2_pairs + A3_pairs
-      && arch.sleeve_blocks * arch.k + arch.sleeve_rem === A2_pairs
-      && arch.spare_top + arch.used + arch.spare_bottom === available_rows);
-
-    // Pattern text for arches (only when the knitter chose arches).
-    let arch_sr_html = "", arch_rounds_html = "", arch_chk = null;
-    if (arch_active && arch) {
-      arch_sr_html = has_short_rows ? renderArchShortRowsHTML({
-        R: Rag, Phase1, Phase2, sr_turn_first,
-        backArches: arch_sr_back, frontArches: arch_sr_front,
-        backSteps: arch_sr_back_steps, frontSteps: arch_sr_front_steps }) : "";
-      const after =
-        '<strong>' + Y4_rb + '</strong> sts (right back) · ' + Rag + ' raglan sts · <strong>' + Y4_slv +
-        '</strong> sts (right sleeve) · ' + Rag + ' raglan sts · <strong>' + Y4_f + '</strong> sts (front) · ' +
-        Rag + ' raglan sts · <strong>' + Y4_slv + '</strong> sts (left sleeve) · ' + Rag +
-        ' raglan sts · <strong>' + Y4_lb + '</strong> sts (left back)<br/><strong>Total: ' + Y4_total + ' sts</strong>';
-      const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: A2_pairs, Gb: A2_pairs + A3_pairs,
-        spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after: "" });
-      arch_chk = ar.chkInfo;
-      let chkHtml = "";
-      if (arch_chk) {
-        const rfn = sr_rows + arch_chk.rounds_from_arches;
-        chkHtml = renderCheckpointHTML(
-          { inc_rounds: arch_chk.inc_rounds, sts_total: arch_chk.sts_total, plain_band: arch_chk.plain_band },
-          +(arch_chk.sts_total / gs).toFixed(1), +(rfn / gr).toFixed(1), "yulia@knitpage.com",
-          correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
-            upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
-            body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
-            room_to_grow, gauge_sts, gauge_rows, arch_active }))
-          .replace(/raglan increase rounds/, "increase rounds")
-          .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
-      }
-      arch_rounds_html = ar.render(chkHtml);
-    }
 
     const any_error = !Y1_closure || !Y2_closure || !Y3_closure || !Y4_closure
                     || !B1_body_check || !raglan_pairs_integer

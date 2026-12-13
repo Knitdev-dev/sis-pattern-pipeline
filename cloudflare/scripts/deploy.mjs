@@ -73,11 +73,19 @@ for (const f of files) {
     await cfJson(`/accounts/${ACCOUNT}/storage/kv/namespaces/${id}/values/${encodeURIComponent(key)}`, {
       method: "PUT", body, headers: { "Content-Type": "text/plain" },
     });
-    // Read back and compare.
-    const check = await cf(`/accounts/${ACCOUNT}/storage/kv/namespaces/${id}/values/${encodeURIComponent(key)}`);
-    const got = Buffer.from(await check.arrayBuffer());
-    if (!got.equals(body)) throw new Error(`KV ${title}/${key}: read-back does not match what was written`);
-    console.log(`✅ KV ${title}/${key}: written (${body.length} bytes, read-back OK)`);
+    // Read back and compare. Cloudflare KV reads can return the OLD value for
+    // up to ~60 s after a write (edge cache), so retry before failing
+    // (13 Dec 2026: this failed almost every template deploy).
+    let ok = false, tries = 0;
+    for (const wait of [0, 5000, 10000, 15000, 20000, 30000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      tries++;
+      const check = await cf(`/accounts/${ACCOUNT}/storage/kv/namespaces/${id}/values/${encodeURIComponent(key)}`);
+      const got = Buffer.from(await check.arrayBuffer());
+      if (got.equals(body)) { ok = true; break; }
+    }
+    if (!ok) throw new Error(`KV ${title}/${key}: read-back does not match what was written (after ${tries} tries, ~80 s)`);
+    console.log(`✅ KV ${title}/${key}: written (${body.length} bytes, read-back OK after ${tries} tr${tries === 1 ? "y" : "ies"})`);
     continue;
   }
 
