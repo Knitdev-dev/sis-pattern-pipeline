@@ -997,7 +997,8 @@ function correctionFormUrl(o) {
     ["ease_cm", o.ease_cm], ["grow", o.room_to_grow ? "yes" : "no"],
     ["gauge_st", o.gauge_sts], ["gauge_row", o.gauge_rows],
     ["raglan_style", o.arch_active ? "arches" : "classic"],
-  ].map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
+  ].concat(o.exp ? [["exp_rounds", o.exp.rounds], ["exp_sts", o.exp.sts], ["exp_inc", o.exp.inc]] : [])
+  .map(function (kv) { return kv[0] + "=" + encodeURIComponent(String(kv[1])); });
   return CORRECTION_FORM + "?" + q.join("&");
 }
 
@@ -1019,6 +1020,14 @@ function renderCheckpointHTML(chk, circ_cm, depth_cm, contact, formUrl) {
     "\n" + '<span class="fig">Depth at centre back, from below the neckband to the needle: ' +
     '<strong>' + depth_cm + ' cm</strong></span>' +
     "\n" + '</div>' +
+    // Review #17 (13 Dec 2026): the 3 numbers the correction form asks for,
+    // so the knitter does not have to work them out.
+    (chk.rounds_from_neck ? "\n" + '<div class="checkpoint-figures">' +
+    "\n" + '<span class="label">Your position (the form asks for these)</span>' +
+    "\n" + '<span class="fig">Rounds worked from below the neckband (including short rows): <strong>' + chk.rounds_from_neck + '</strong></span>' +
+    "\n" + '<span class="fig">Stitches on the needle: <strong>' + chk.sts_total + '</strong></span>' +
+    "\n" + '<span class="fig">Raglan increase rounds worked: <strong>' + chk.inc_rounds + '</strong></span>' +
+    "\n" + '</div>' : '') +
     "\n" + '<p>Measure your work after blocking; check the cable is long enough that no ' +
     'stitches slip off or use two cables and try to measure the circumference at the ' +
     'stitches\' natural distribution. Measure the circumference just above the needle. ' +
@@ -1029,7 +1038,7 @@ function renderCheckpointHTML(chk, circ_cm, depth_cm, contact, formUrl) {
     'we suggest you carry on.</p>' +
     "\n" + '<p>If the measurements are off by more than 5% on either, enter both ' +
     'measurements, your stitch count, and the number of raglan increase rounds worked in ' +
-    '<a href="' + formUrl + '">this short form</a> (your order details are already filled in), ' +
+    '<a href="' + formUrl + '">this short form</a> (your order details and the numbers above are already filled in), ' +
     'or email them to <a href="mailto:' + contact + '">' + contact + '</a>. ' +
     'We\'ll send a revised pattern that picks up from where you are, and will provide for a ' +
     'transition from the original pattern. If the difference is too large or there is no ' +
@@ -1824,7 +1833,8 @@ export default {
       correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
                           upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
                           body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
-                          room_to_grow, gauge_sts, gauge_rows, arch_active })
+                          room_to_grow, gauge_sts, gauge_rows, arch_active,
+                          exp: chk ? { rounds: chk_rounds_from_neck, sts: chk_sts_total, inc: chk_inc_rounds } : null })
     );
     // 2026-11-16: place the box INSIDE the raglan section, where the knitter
     // stops (A/B: re-render the section with the box; C: template splits the
@@ -1897,12 +1907,13 @@ export default {
       if (arch_chk) {
         const rfn = sr_rows + arch_chk.rounds_from_arches;
         chkHtml = renderCheckpointHTML(
-          { inc_rounds: arch_chk.inc_rounds, sts_total: arch_chk.sts_total, plain_band: arch_chk.plain_band },
+          { inc_rounds: arch_chk.inc_rounds, sts_total: arch_chk.sts_total, plain_band: arch_chk.plain_band, rounds_from_neck: rfn },
           +(arch_chk.sts_total / gs).toFixed(1), +(rfn / gr).toFixed(1), "yulia@knitpage.com",
           correctionFormUrl({ age, chest_cm, neck_cm: neck_in_cm, head_cm,
             upper_arm_cm: upper_arm_body_cm, wrist_cm, armhole_cm: armhole_in_cm,
             body_length_cm: body_length_in_cm, sleeve_length_cm, ease_cm,
-            room_to_grow, gauge_sts, gauge_rows, arch_active }))
+            room_to_grow, gauge_sts, gauge_rows, arch_active,
+            exp: { rounds: rfn, sts: arch_chk.sts_total, inc: arch_chk.inc_rounds } }))
           .replace(/raglan increase rounds/, "increase rounds")
           .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
       }
