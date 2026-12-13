@@ -231,21 +231,26 @@ function renderArchRoundsHTML(o) {
   const type = new Array(used + 1).fill("P");
   for (let j = 1; j <= Gb; j++) type[archPos(j, k, p)] = (j <= Gs ? "A" : "B") + (((j - 1) % k) + 1);
   const needB = Gb > Gs;
-  const defA = [], defB = [];
-  for (let i = 1; i <= k; i++) {
-    const st = i - 1;
-    const a = st === 0
-      ? "*Knit to marker, M1L, SM, k" + R + ", SM, M1R*"
-      : "*Knit to " + st + (st === 1 ? " st" : " sts") + " before marker, M1L, k" + st + ", SM, k" + R + ", SM, k" + st + ", M1R*";
-    if (type.indexOf("A" + i) >= 0) defA.push('<div class="instr"><strong>Round A' + i + ' (inc):</strong> ' + a +
-      ' — repeat * to * 3 more times, knit to end of round. <em>(8 sts increased)</em></div>');
+  // Round definitions depend only on the label (A/B + step) and R, so the same
+  // label means the same round in the original and the revised plan.
+  // 13 Dec 2026 (review #19): define only the labels actually worked/used.
+  const defRound = (lab) => {
+    const isA = lab[0] === "A", i = +lab.slice(1), st = i - 1;
+    if (isA) {
+      const a = st === 0
+        ? "*Knit to marker, M1L, SM, k" + R + ", SM, M1R*"
+        : "*Knit to " + st + (st === 1 ? " st" : " sts") + " before marker, M1L, k" + st + ", SM, k" + R + ", SM, k" + st + ", M1R*";
+      return '<div class="instr"><strong>Round A' + i + ' (inc):</strong> ' + a +
+        ' — repeat * to * 3 more times, knit to end of round. <em>(8 sts increased)</em></div>';
+    }
     const b = st === 0
       ? "*Knit to marker, M1L, SM, k" + R + ", SM, knit to marker, SM, k" + R + ", SM, M1R*"
       : "*Knit to " + st + (st === 1 ? " st" : " sts") + " before marker, M1L, k" + st + ", SM, k" + R +
         ", SM, knit to marker, SM, k" + R + ", SM, k" + st + ", M1R*";
-    if (type.indexOf("B" + i) >= 0) defB.push('<div class="instr"><strong>Round B' + i + ' (body-only inc):</strong> ' + b +
-      ' — repeat * to * once more, knit to end of round. <em>(4 body sts increased)</em></div>');
-  }
+    return '<div class="instr"><strong>Round B' + i + ' (body-only inc):</strong> ' + b +
+      ' — repeat * to * once more, knit to end of round. <em>(4 body sts increased)</em></div>';
+  };
+  const sortLabs = (set) => [...set].sort((x, y) => x[0] === y[0] ? +x.slice(1) - +y.slice(1) : (x[0] < y[0] ? -1 : 1));
   // Blocks → signatures
   const L = k + p, blocks = [];
   for (let start = 1; start <= used; start += L) {
@@ -273,6 +278,9 @@ function renderArchRoundsHTML(o) {
       if (d < bestD) { bestD = d; chkAfter = b; }
     }
   }
+  const labelsAll = new Set(type.filter(t => t !== "P"));
+  const labelsBefore = chkAfter >= 0
+    ? new Set(type.slice(1, Math.min((chkAfter + 1) * L, used) + 1).filter(t => t !== "P")) : labelsAll;
   const steps = [];
   if (spare_top > 0) steps.push("Knit " + spare_top + (spare_top === 1 ? " round." : " rounds."));
   let chkInfo = null, roundsSoFar = spare_top, incR = 0, sts = Y2_total;
@@ -292,15 +300,22 @@ function renderArchRoundsHTML(o) {
     b = e + 1;
   }
   if (spare_bottom > 0) steps.push("Knit " + spare_bottom + (spare_bottom === 1 ? " round." : " rounds."));
+  // 13 Dec 2026 (review #19): "one stitch further…" sentence dropped — it is in
+  // the Abbreviations ("Arches increases").
   const intro = '<p>The raglan lines are shaped with arches: <strong>' + k + '</strong> increase rounds, ' +
-    (p > 0 ? 'then <strong>' + p + '</strong> plain rounds' : 'with no plain rounds between arches') +
-    '. In each increase round the increases sit one stitch further from the raglan stitches; ' +
-    'each new arch starts again right next to the marker.</p>';
-  const defs = '<p>These rounds are defined here and referred to in the steps below.</p>' + "\n" +
-    defA.join("\n") + (needB ? "\n" + '<p>Once the sleeves are wide enough, only the body is increased:</p>' + "\n" + defB.join("\n") : "");
+    (p > 0 ? 'then <strong>' + p + '</strong> plain rounds' : 'with no plain rounds between arches') + '.</p>';
+  const makeDefs = (labs) => {
+    const ls = sortLabs(labs), A = ls.filter(l => l[0] === "A"), B = ls.filter(l => l[0] === "B");
+    if (!ls.length) return "";
+    return '<p>These rounds are defined here and referred to in the steps below.</p>' + "\n" +
+      A.map(defRound).join("\n") + (B.length ? "\n" + '<p>Once the sleeves are wide enough, only the body is increased:</p>' + "\n" + B.map(defRound).join("\n") : "");
+  };
   const box = after ? "\n" + '<div class="stitch-box"><span class="label">After the raglan increases</span>' + after + '</div>' : "";
-  return { chkInfo, render: (chkHtml) => intro + "\n" + defs + "\n" +
-    steps.map(x => x === "@@CHECKPOINT@@" ? (chkHtml || "") : '<p class="step">' + x + '</p>').join("\n") + box };
+  // opts.defLabels: labels to define (default: all used); opts.noDefs: none.
+  return { chkInfo, labelsAll, labelsBefore, render: (chkHtml, opts = {}) => {
+    const defs = opts.noDefs ? "" : makeDefs(opts.defLabels || labelsAll);
+    return intro + "\n" + (defs ? defs + "\n" : "") +
+      steps.map(x => x === "@@CHECKPOINT@@" ? (chkHtml || "") : '<p class="step">' + x + '</p>').join("\n") + box; } };
 }
 
 function compoundRaglanBlocks(R, S, resuming) {
@@ -1894,6 +1909,7 @@ export default {
 
     // Pattern text for arches (only when the knitter chose arches).
     let arch_sr_html = "", arch_rounds_html = "", arch_chk = null, arch_prefix_html = "";
+    let arch_labels_before = new Set(), arch_render = null;
     if (arch_active && arch) {
       arch_sr_html = has_short_rows ? renderArchShortRowsHTML({
         R: Rag, Phase1, Phase2, sr_turn_first,
@@ -1918,7 +1934,8 @@ export default {
           .replace(/ The last <strong>0<\/strong> rounds were plain\./, "");
       }
       arch_rounds_html = ar.render(chkHtml);
-      { const cut = ar.render("@@CHK@@"); const i = cut.indexOf("@@CHK@@");
+      arch_labels_before = ar.labelsBefore; arch_render = ar.render;
+      { const cut = ar.render("@@CHK@@", { defLabels: ar.labelsBefore }); const i = cut.indexOf("@@CHK@@");
         arch_prefix_html = i >= 0 ? cut.slice(0, i) : ""; }
     }
 
@@ -1971,13 +1988,18 @@ export default {
           if (resume_out.ok) {
             resume_ok = 1;
             const box = renderResumeHTML(resume_out, cur, rw, gs_e, gr_e, gs, gr);
-            const prefix = arch_prefix_html;
+            let prefix = arch_prefix_html;
             let remainder = "";
             if (resume_out.arch) {
               const rr = renderArchRoundsHTML({ R: Rag, k: resume_out.arch.k, p: resume_out.arch.p,
                 Gs: resume_out.R_rem, Gb: resume_out.Gb, spare_top: 0,
                 spare_bottom: resume_out.spare_bottom, Y2_total: sts, checkpoint: false, after: "" });
-              remainder = rr.render("");
+              remainder = rr.render("", { noDefs: true });
+              // One definitions list (review #19): rounds worked before the
+              // checkpoint + rounds the revised plan uses, each defined once.
+              const labs = new Set([...arch_labels_before, ...rr.labelsAll]);
+              const cut = arch_render("@@CHK@@", { defLabels: labs }); const ci = cut.indexOf("@@CHK@@");
+              if (ci >= 0) prefix = cut.slice(0, ci);
             } else {
               remainder = '<p class="step">Knit ' + resume_out.rounds_remaining + ' rounds.</p>';
             }
