@@ -16,6 +16,7 @@ interface TdcrPayload {
   Length_preference: string;
   Sleeve_length_cm: number;
   construction_method?: string;
+  Raglan_style?: string;   // "Classic raglan" | "Arches" (optional, added 26 Dec 2026)
 
   // ── Resume mode (optional) ──
   // Present only when a knitter has stopped at the mid-yoke checkpoint,
@@ -741,7 +742,14 @@ export const tdcrPipelineTask = task({
       ease_preference: payload.Ease_preference,
       length_preference: payload.Length_preference,
       sleeve_length_cm: payload.Sleeve_length_cm,
+      // Arches variation (26 Dec 2026). Empty / anything without "arch" = classic.
+      raglan_style: payload.Raglan_style || "",
     };
+    // New variation: every adult ARCHES order is held for manual approval
+    // until it has been test-knitted / reviewed (same rule as kids).
+    if (String(payload.Raglan_style || "").toLowerCase().includes("arch")) {
+      (payload as any).__holdReasons = [...((payload as any).__holdReasons || []), "adult arches raglan (new variation, always reviewed)"];
+    }
 
     // ── Resume mode ──
     // All four measurement fields must be present together — a partial set is
@@ -1994,6 +2002,9 @@ export function extractTallyFields(payload: TallyWebhookPayload): any {
       "length_pref": "Length_preference",
       "sleeve_len": "Sleeve_length_cm",
       "construction": "construction_method",
+      // Arches variation (26 Dec 2026): order-form question + correction-form hidden field.
+      "Raglan style": "Raglan_style",
+      "raglan_style": "Raglan_style",
     };
 
     const numericFields = new Set([

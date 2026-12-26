@@ -246,6 +246,7 @@ async function handlePreview(request, env, corsHeaders) {
         length: parsed.length,
         construction: parsed.construction,
         garment_type: parsed.garment_type,
+        raglan_style: parsed.raglan_style || null,
       },
       image: {
         construction: isCardigan
@@ -517,6 +518,8 @@ function parseTallyFields(body) {
 
   const ease   = dropdown("Ease/fit preference");
   const length = dropdown("Length preference");
+  // Arches variation for the adult raglan (26 Dec 2026), optional.
+  const raglan_style = dropdown("Raglan style");
 
   const constructionField = byLabel["Construction_method"];
   let construction = null;
@@ -580,6 +583,7 @@ function parseTallyFields(body) {
     ease, length, construction,
     special_details,
     garment_type,
+    raglan_style,
   };
 }
 
