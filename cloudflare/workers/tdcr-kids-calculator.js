@@ -1893,7 +1893,12 @@ export default {
     // after the short rows.
     // Widest step k-1 on both sides of a sleeve must fit: 2(k-1)+2 <= sleeve sts
     // after the short rows (7 Dec 2026: narrow sleeves at chunky gauges).
-    const arch = solveArches(A2_pairs, A2_pairs + A3_pairs, available_rows, Math.floor((Y2_slv - 2) / 2) + 1);
+    // 26 Dec 2026: arch totals taken from the actual yoke counts, not A2/A3.
+    // In scenario C the body gets extra body-only rounds (consecutive/doubled),
+    // so A2+A3 undercounts the body; Y2→Y4 must match the yoke-complete box.
+    const arch_Gs = (Y3_slv - Y2_slv) / 2;          // sleeve increases per side
+    const arch_Gb = body_sts_needed / 4;            // body increases per raglan line
+    const arch = solveArches(arch_Gs, arch_Gb, available_rows, Math.floor((Y2_slv - 2) / 2) + 1);
     const arch_sr_back_steps  = Y2_rb - Y1_rb;            // per side of each back line
     const arch_sr_front_steps = (Y2_f - Y1_f) / 2;        // per side of each front line
     const arch_sr_back  = shortRowArches(arch_sr_back_steps);
@@ -1903,8 +1908,9 @@ export default {
     const arch_max_step = arch ? Math.max(arch.k, ...arch_sr_back, ...arch_sr_front, 1) - 1 : 0;
     const arch_step_fits = !arch_active || (arch !== null && 2 * arch_max_step + 2 <= Y2_slv);
     const arch_closure   = !arch_active || (arch !== null
-      && arch.body_blocks * arch.k + arch.body_rem === A2_pairs + A3_pairs
-      && arch.sleeve_blocks * arch.k + arch.sleeve_rem === A2_pairs
+      && Number.isInteger(arch_Gs) && Number.isInteger(arch_Gb)
+      && arch.body_blocks * arch.k + arch.body_rem === arch_Gb
+      && arch.sleeve_blocks * arch.k + arch.sleeve_rem === arch_Gs
       && arch.spare_top + arch.used + arch.spare_bottom === available_rows);
 
     // Pattern text for arches (only when the knitter chose arches).
@@ -1916,7 +1922,7 @@ export default {
         backArches: arch_sr_back, frontArches: arch_sr_front,
         backSteps: arch_sr_back_steps, frontSteps: arch_sr_front_steps }) : "";
       const after = "";   // unused (yoke-complete box comes from the template)
-      const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: A2_pairs, Gb: A2_pairs + A3_pairs,
+      const ar = renderArchRoundsHTML({ R: Rag, k: arch.k, p: arch.p, Gs: arch_Gs, Gb: arch_Gb,
         spare_top: arch.spare_top, spare_bottom: arch.spare_bottom, Y2_total, checkpoint: true, after: "" });
       arch_chk = ar.chkInfo;
       let chkHtml = "";
