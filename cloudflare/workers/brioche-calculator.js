@@ -384,14 +384,28 @@ function solve({ bust_cm, upper_arm_cm, neck_cm, armhole_cm, body_length_cm, sle
     const bestPct = (4 * sleeve_dec_k_ideal + 2) / sleeve_start_sts_tmp;
     if (Math.abs(pct - SLEEVE_DEC_PCT_TARGET) < Math.abs(bestPct - SLEEVE_DEC_PCT_TARGET)) sleeve_dec_k_ideal = k;
   }
-  const SLEEVE_CUFF_CM = 9;
-  const sleeve_cuff_rounds = toEven(round((SLEEVE_CUFF_CM * gr) / 10));
+  // Cuff (2026-12-27, Yulia): normally 9 cm. If one full 40-round motif does
+  // not fit, shorten the cuff (down to 5 cm) until it does; if even a 5 cm
+  // cuff leaves no room for a motif, the sleeve has NO motif (plain brioche)
+  // and the cuff goes back up to as long as fits (max 9 cm). The pattern
+  // then carries a note explaining why there is no motif.
+  const SLEEVE_CUFF_CM_MAX = 9, SLEEVE_CUFF_CM_MIN = 5;
   const sleeve_rounds_target = round((sleeve_length_cm * gr) / 10);
+  const cuffMaxRounds = toEven(round((SLEEVE_CUFF_CM_MAX * gr) / 10));
+  const cuffMinRounds = toEven(round((SLEEVE_CUFF_CM_MIN * gr) / 10));
+  const evenDown = (n) => n - (((n % 2) + 2) % 2);
+  const sleeveRoomForCuffAndMotif = sleeve_rounds_target - SLEEVE_SETUP_ROUNDS - 4; // 4 = final-decrease block
+  let sleeve_cuff_rounds;
+  if (sleeveRoomForCuffAndMotif - cuffMaxRounds >= 40) sleeve_cuff_rounds = cuffMaxRounds;
+  else if (sleeveRoomForCuffAndMotif - cuffMinRounds >= 40) sleeve_cuff_rounds = evenDown(sleeveRoomForCuffAndMotif - 40);
+  else sleeve_cuff_rounds = Math.min(cuffMaxRounds, Math.max(cuffMinRounds, evenDown(sleeveRoomForCuffAndMotif)));
+  const sleeve_cuff_shortened = sleeve_cuff_rounds < cuffMaxRounds ? 1 : 0;
+  const SLEEVE_CUFF_CM = sleeve_cuff_shortened ? Math.round((sleeve_cuff_rounds * 10 / gr) * 2) / 2 : SLEEVE_CUFF_CM_MAX;
   // R and the post-motif block depend on each other -> iterate to a fixed point.
   let SLEEVE_MOTIF_REPEATS = 1, sleeve_dec_double_rounds = 0, sleeve_dec_extra = 0, SLEEVE_DEC_ROUNDS = 4, sleeve_avail_rounds = 0;
   for (let it = 0; it < 4; it++) {
     sleeve_avail_rounds = sleeve_rounds_target - SLEEVE_SETUP_ROUNDS - SLEEVE_DEC_ROUNDS - sleeve_cuff_rounds;
-    SLEEVE_MOTIF_REPEATS = Math.max(1, Math.min(3, Math.floor(sleeve_avail_rounds / 40)));
+    SLEEVE_MOTIF_REPEATS = Math.max(0, Math.min(3, Math.floor(sleeve_avail_rounds / 40))); // 0 = no motif (short sleeve at low row gauge, 2026-12-27)
     sleeve_dec_double_rounds = Math.min(sleeve_dec_k_ideal, SLEEVE_MOTIF_REPEATS); // 2026-10-31 Yulia: only ONE final decrease -> no extra -4 round after the motif (extra always 0)
     sleeve_dec_extra = Math.max(0, sleeve_dec_double_rounds - SLEEVE_MOTIF_REPEATS);
     SLEEVE_DEC_ROUNDS = 4 + 4 * sleeve_dec_extra;
@@ -1075,7 +1089,8 @@ function solve({ bust_cm, upper_arm_cm, neck_cm, armhole_cm, body_length_cm, sle
     // ribs worked before the final decrease: it sits on the middle 2 ribs (always an even count before it)
     ...pair("sleeve_dec2_before", (sleeve_start_ribs - 2 * sleeve_dec_double_rounds) / 2 - 1),
     sleeve_cuff_first_round: SLEEVE_SETUP_ROUNDS + sleeve_motif_total_rounds + sleeve_plain_rounds + SLEEVE_DEC_ROUNDS + 1,
-    sleeve_cuff_rounds, sleeve_cuff_cm: SLEEVE_CUFF_CM,
+    sleeve_cuff_rounds, sleeve_cuff_cm: SLEEVE_CUFF_CM, sleeve_cuff_shortened, // TDCR_IF sleeve_cuff_shortened=1
+    sleeve_no_motif: SLEEVE_MOTIF_REPEATS === 0 ? 1 : 0, // TDCR_IF sleeve_no_motif=1 (template uses sleeve_motif_repeats=0)
     sleeve_last_round: SLEEVE_SETUP_ROUNDS + sleeve_motif_total_rounds + sleeve_plain_rounds + SLEEVE_DEC_ROUNDS + sleeve_cuff_rounds,
     // round list (2026-10-21): counted from the template's own steps
     round_onetime: rl.onetime, round_divide: rl.divide, round_body_first_chevron: rl.bodyStart,
