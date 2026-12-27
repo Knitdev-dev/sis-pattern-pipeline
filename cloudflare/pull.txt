@@ -1,2 +1,3 @@
+# Re-run 2026-12-27 (first run could not push).
 # One path per line, relative to cloudflare/. Push to download the live version.
 kv/SIS_TEMPLATES/brioche_pattern_template.html

@@ -37,4 +37,5 @@ jobs:
           git add cloudflare/kv cloudflare/workers
           git diff --cached --quiet && echo "Nothing changed" && exit 0
           git commit -m "Pull live versions from Cloudflare [no-deploy]"
+          git pull --rebase origin main
           git push
