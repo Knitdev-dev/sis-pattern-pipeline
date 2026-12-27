@@ -1312,10 +1312,10 @@ body { counter-reset: pg; } section.page { counter-increment: pg; } .pgno::befor
           <p style="margin:0 0 10px; display:flex; gap:10px; align-items:baseline;"><span style="flex:0 0 auto; font-family:'Space Mono',monospace; font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:oklch(0.55 0.12 42);">Stitch count</span><span style="font-style:italic; color:oklch(0.5 0.015 58);">[sleeve_start_sts] sts ([sleeve_start_ribs] ribs), with both corner stitches decreased.</span></p>
           </div>
         </div>
-        <div style="break-inside:avoid; padding-top:16px; border-top:1px solid oklch(0.88 0.015 80); margin-bottom:16px;">
+        <!--TDCR_IF sleeve_motif_repeats>0--><div style="break-inside:avoid; padding-top:16px; border-top:1px solid oklch(0.88 0.015 80); margin-bottom:16px;">
           <div style="font-family:'Space Mono',monospace; font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase; color:oklch(0.28 0.02 55); margin-bottom:7px;">Placing the motif markers</div>
           <p style="margin:0 0 10px;">The sleeve motif is worked over the central 16 sts (8 ribs): ribs [sleeve_motif_M5_ribs]–[sleeve_motif_M6_ribs] from the BOR. Before the next round, place marker E before rib [sleeve_motif_M5_ribs] and marker F after the sl1yo that follows rib [sleeve_motif_M6_ribs]. The underarm ribs may not be clearly visible yet; if so, count every second stitch.<br><br>Check that the section you marked is visually in the centre of the sleeve.</p>
-        </div>
+        </div><!--TDCR_END-->
     </div>
     
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:14px; border-top:1px solid oklch(0.86 0.02 80); font-family:'Space Mono',monospace; font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:oklch(0.5 0.015 58);"><span>Knitpage.com</span><span>A Pattern Made For You</span><span class="pgno"></span></div>
@@ -1325,7 +1325,7 @@ body { counter-reset: pg; } section.page { counter-increment: pg; } .pgno::befor
 
 
 <!-- ============ PAGE 15 — SLEEVES: MOTIF ============ -->
-<section class="page" style="background: oklch(0.968 0.012 85); color:oklch(0.28 0.018 55); font-family:'Spectral',Georgia,serif; overflow:hidden; position:relative;">
+<!--TDCR_IF sleeve_motif_repeats>0--><section class="page" style="background: oklch(0.968 0.012 85); color:oklch(0.28 0.018 55); font-family:'Spectral',Georgia,serif; overflow:hidden; position:relative;">
   <div style="height:100%; box-sizing:border-box; padding:58px 64px 44px; display:flex; flex-direction:column;">
     <div style="font-family:'Space Mono',monospace; font-size:12px; letter-spacing:0.2em; text-transform:uppercase; color:oklch(0.55 0.12 42); margin-bottom:12px;">07 — Sleeves</div>
     <div style="display:flex; align-items:baseline; gap:16px; margin:0 0 22px;"><h2 style="font-family:'Cormorant Garamond',serif; font-weight:600; font-size:44px; line-height:1.0; letter-spacing:-0.01em; margin:0;">Sleeves</h2><div style="font-family:'Space Mono',monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:oklch(0.5 0.015 58);">Continued</div></div>
@@ -1340,7 +1340,7 @@ body { counter-reset: pg; } section.page { counter-increment: pg; } .pgno::befor
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:14px; border-top:1px solid oklch(0.86 0.02 80); font-family:'Space Mono',monospace; font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:oklch(0.5 0.015 58);"><span>Knitpage.com</span><span>A Pattern Made For You</span><span class="pgno"></span></div>
     
   </div>
-</section>
+</section><!--TDCR_END-->
 
 
 <!-- ============ PAGE 16 — SLEEVES (CONTINUED) ============ -->
@@ -1349,6 +1349,7 @@ body { counter-reset: pg; } section.page { counter-increment: pg; } .pgno::befor
     <div style="font-family:'Space Mono',monospace; font-size:12px; letter-spacing:0.2em; text-transform:uppercase; color:oklch(0.55 0.12 42); margin-bottom:12px;">07 — Sleeves</div>
     <div style="display:flex; align-items:baseline; gap:16px; margin:0 0 22px;"><h2 style="font-family:'Cormorant Garamond',serif; font-weight:600; font-size:44px; line-height:1.0; letter-spacing:-0.01em; margin:0;">Sleeves</h2><div style="font-family:'Space Mono',monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:oklch(0.5 0.015 58);">Continued</div></div>
     <div style="column-count:2; column-gap:36px; font-size:12.5px; line-height:1.55; color:oklch(0.34 0.016 55);">
+        <!--TDCR_IF sleeve_motif_repeats=0--><div style="break-inside:avoid; margin-bottom:16px; border:1px solid oklch(0.86 0.02 80); background:oklch(0.955 0.012 84); padding:10px 12px;"><div style="font-family:'Space Mono',monospace; font-size:9.5px; letter-spacing:0.16em; text-transform:uppercase; color:oklch(0.55 0.12 42); margin-bottom:5px;">Note — no sleeve motif</div><p style="margin:0; font-size:12px; line-height:1.5;">This sleeve has no motif. Your sleeve is short ([sleeve_length_cm_target] cm) and your gauge is chunky ([gauge_sts] sts × [gauge_rows] rows per 10 cm), so a full 40-round sleeve motif does not fit. Your sleeves are worked in plain brioche instead.</p></div><!--TDCR_END-->
         <p style="margin:0 0 16px; font-style:italic;">From here on, the rounds in each section are numbered from 1 again. Odd rounds are BRK rounds, even rounds are BRP rounds.</p>
         <!--TDCR_IF sleeve_plain_rounds>0--><div style="break-inside:avoid; margin-bottom:16px;">
           <div style="font-family:'Space Mono',monospace; font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase; color:oklch(0.28 0.02 55); margin-bottom:7px;">Plain rounds</div>

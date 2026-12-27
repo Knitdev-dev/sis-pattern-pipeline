@@ -213,6 +213,12 @@ export function simulate(html) {
   }
   // motif
   const WORDS = { once: 1, twice: 2, "three times": 3 };
+  // 2026-12-27: short sleeve at a chunky gauge -> no motif at all (calculator R = 0)
+  const noMotif = /This sleeve has no motif\./.test(t);
+  if (noMotif) {
+    ok(!/You will work the sleeve motif/.test(t) && !/Placing the motif markers/.test(t), "no-motif sleeve: no motif instructions printed");
+    SR = 2;
+  } else {
   const mot = need(/You will work the sleeve motif (once|twice|three times|(\d+) times)/, "sleeve motif count");
   if (/time\(s\)/.test(t)) notUnderstood.push("'time(s)' wording still in the pattern");
   const motifRounds = [...t.matchAll(/Round (1|7|21|27) \(BRK\): ([^\n]*)/g)];
@@ -231,9 +237,12 @@ export function simulate(html) {
   if (worked) { const w = worked[3] || worked[1]; ok((WORDS[w] || num(worked[2])) === nMot, "motifs worked = motifs announced", `${w} vs ${nMot}`); }
   const afterMot = need(/(?:in total|You have worked the motif once)\.\n\s*Stitch count\s+(\d+) sts/, "stitch count after motifs");
   if (afterMot) ok(SS === num(afterMot[1]), "stitch count after the motifs", `knitted ${SS}, printed ${afterMot[1]}`);
+  }
   // every section from here starts on a BRK round: absolute round SR+1 must be odd
   const secStart = (name) => ok(odd(SR + 1), `${name} starts on a BRK round`, `absolute round ${SR + 1}`);
-  const plain = t.match(/Rounds 1–(\d+): work in brioche\./);
+  // 2026-12-27: anchor on the "Plain rounds" heading -- unanchored, this matched the final-decrease
+  // section's "Rounds 1–2: work in brioche." whenever there were no plain rounds (+2 rounds, false sleeve-length fail)
+  const plain = t.match(/Plain rounds\s*\n\s*Rounds 1–(\d+): work in brioche\./);
   if (plain) { secStart("plain rounds"); ok(num(plain[1]) % 2 === 0, "plain rounds: even count (next section starts on BRK)", plain[1]); SR += num(plain[1]); }
   const two = need(/Final decreases?\n\s*Rounds 1–2: work in brioche\./, "final decrease: rounds 1–2");
   if (two) { secStart("final decreases"); }
